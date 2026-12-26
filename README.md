@@ -4,6 +4,8 @@
 
 # NESRecomp
 
+> ℹ️ **Note from mstan:** This repo and I are now part of [RetroPortingToolkit](https://retroportingtoolkit.com/). I remain a primary maintainer of nesrecomp alongside the team. [More info](https://1379.tech/forming-a-collective-retro-porting-toolkit/).
+
 **A beta static-recompilation framework for NES and Famicom games.**
 NESRecomp translates 6502 code into native C and supplies the PPU, APU,
 mapper, input and save systems around it. Each port integrates and validates
@@ -69,7 +71,7 @@ Screenshot provenance and feature qualifications are recorded in
 
 ### Use the Windows CLI
 
-1. Open the [Releases](https://github.com/mstan/nesrecomp/releases) page.
+1. Open the [Releases](https://github.com/RetroPortingToolKit/nesrecomp/releases) page.
 2. Download `nesrecomp-cli-windows-x86_64.zip`. Do not download GitHub's
    "Source code" archives.
 3. Extract the zip to its own folder.
@@ -124,7 +126,7 @@ The Legend of Zelda, for example, plays well. Individual titles may show minor
 behavioral quirks that don't appear on Windows (Super Mario Bros. has some known
 timing/demo differences); please file an issue if you hit one. The macOS/POSIX
 port was contributed by [**Nat Budin (@nbudin)**](https://github.com/nbudin) in
-[#10](https://github.com/mstan/nesrecomp/pull/10) — thank you! 🙏
+[#10](https://github.com/RetroPortingToolKit/nesrecomp/pull/10) — thank you! 🙏
 
 ## Game Projects
 
@@ -366,7 +368,7 @@ up as a test in `runner/cyc/tests/accuracycoin`.
   (`runner/cyc/tric_core.cpp`).
 
 - [**Nat Budin (@nbudin)**](https://github.com/nbudin) — macOS / POSIX build
-  support ([#10](https://github.com/mstan/nesrecomp/pull/10)): POSIX `ucontext`
+  support ([#10](https://github.com/RetroPortingToolKit/nesrecomp/pull/10)): POSIX `ucontext`
   coroutine backend, cross-platform directory creation, and the compiler-flag
   groundwork that made native macOS builds possible.
 

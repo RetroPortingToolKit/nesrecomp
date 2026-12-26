@@ -134,7 +134,7 @@ master Zapper/crosshair mapping fix alongside the measured renderer code.
 ## Shared engine opportunities
 
 Evidence is the existing 731-sample SMB3 level-entry/death/return capture in
-[SMB3_HLE_ATTRIBUTION.md](https://github.com/mstan/nesrecomp/blob/investigate/smb3-hle-attribution-wtuu/docs/SMB3_HLE_ATTRIBUTION.md). Samples are perturbed,
+[SMB3_HLE_ATTRIBUTION.md](https://github.com/RetroPortingToolKit/nesrecomp/blob/investigate/smb3-hle-attribution-wtuu/docs/SMB3_HLE_ATTRIBUTION.md). Samples are perturbed,
 main-thread self-address bins including startup; they rank opportunities and
 are not uninstrumented cost or a speedup prediction. The current native and
 interpreter runs match all 3,200 per-frame diagnostic records on that route.

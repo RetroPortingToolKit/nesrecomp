@@ -9,20 +9,20 @@ review boundaries; these PRs are already merged and must not be merged again.
 
 | PR | Area | Main review focus |
 |---|---|---|
-| [25](https://github.com/mstan/nesrecomp/pull/25) | Initial 15 mapper IDs | Bank handoffs, register apertures, bus conflicts and PPU behavior |
-| [26](https://github.com/mstan/nesrecomp/pull/26) | NES 2.0 and board variants | Header acceptance/rejection, RAM geometry, four-screen memory, bus conflicts |
-| [27](https://github.com/mstan/nesrecomp/pull/27) | MMC2/MMC4 | Latches on PPU read-pulse release, including held $2007 reads |
-| [28](https://github.com/mstan/nesrecomp/pull/28) | Mapper 31 and 4 KiB PRG | Physical bank identity, instruction handoffs and seed units |
-| [29](https://github.com/mstan/nesrecomp/pull/29) | VRC2/VRC3/VRC4 | Address wiring, RAM permissions, IRQ clock/acknowledgement and DMA |
-| [30](https://github.com/mstan/nesrecomp/pull/30) | VRC6/VRC7 | CHR/nametable pins, IRQs, rendered expansion audio and reset |
-| [31](https://github.com/mstan/nesrecomp/pull/31) | Bandai/Datach | EEPROM protocol/busy timing, persistence, banked SRAM and barcode input |
-| [32](https://github.com/mstan/nesrecomp/pull/32) | MMC5 | PRG/RAM tags, fetch-driven CHR/ExRAM, split/IRQ behavior, PCM and saves |
-| [33](https://github.com/mstan/nesrecomp/pull/33) | MMC1 boards/155 | PPU-driven outer PRG, physical RAM wiring, MMC1A A17 and save compatibility |
-| [34](https://github.com/mstan/nesrecomp/pull/34) | Mapper 40 | Low ROM window, 4,096-cycle IRQ and low-address execution fallback |
-| [35](https://github.com/mstan/nesrecomp/pull/35) | Namco 206/108 | Legacy battery RAM and the original physical-chip diagnostic |
-| [36](https://github.com/mstan/nesrecomp/pull/36) | Reference host | Frame completion after HLT without changing CPU/bus timing |
-| [37](https://github.com/mstan/nesrecomp/pull/37) | Existing projects | Cycle-backend opt-in, generation dependencies, ROM identity and inventory checks |
-| [38](https://github.com/mstan/nesrecomp/pull/38) | MMC5 reference timing | Sample PPU /RD at the CPU edge before register accesses advance master ticks |
+| [25](https://github.com/RetroPortingToolKit/nesrecomp/pull/25) | Initial 15 mapper IDs | Bank handoffs, register apertures, bus conflicts and PPU behavior |
+| [26](https://github.com/RetroPortingToolKit/nesrecomp/pull/26) | NES 2.0 and board variants | Header acceptance/rejection, RAM geometry, four-screen memory, bus conflicts |
+| [27](https://github.com/RetroPortingToolKit/nesrecomp/pull/27) | MMC2/MMC4 | Latches on PPU read-pulse release, including held $2007 reads |
+| [28](https://github.com/RetroPortingToolKit/nesrecomp/pull/28) | Mapper 31 and 4 KiB PRG | Physical bank identity, instruction handoffs and seed units |
+| [29](https://github.com/RetroPortingToolKit/nesrecomp/pull/29) | VRC2/VRC3/VRC4 | Address wiring, RAM permissions, IRQ clock/acknowledgement and DMA |
+| [30](https://github.com/RetroPortingToolKit/nesrecomp/pull/30) | VRC6/VRC7 | CHR/nametable pins, IRQs, rendered expansion audio and reset |
+| [31](https://github.com/RetroPortingToolKit/nesrecomp/pull/31) | Bandai/Datach | EEPROM protocol/busy timing, persistence, banked SRAM and barcode input |
+| [32](https://github.com/RetroPortingToolKit/nesrecomp/pull/32) | MMC5 | PRG/RAM tags, fetch-driven CHR/ExRAM, split/IRQ behavior, PCM and saves |
+| [33](https://github.com/RetroPortingToolKit/nesrecomp/pull/33) | MMC1 boards/155 | PPU-driven outer PRG, physical RAM wiring, MMC1A A17 and save compatibility |
+| [34](https://github.com/RetroPortingToolKit/nesrecomp/pull/34) | Mapper 40 | Low ROM window, 4,096-cycle IRQ and low-address execution fallback |
+| [35](https://github.com/RetroPortingToolKit/nesrecomp/pull/35) | Namco 206/108 | Legacy battery RAM and the original physical-chip diagnostic |
+| [36](https://github.com/RetroPortingToolKit/nesrecomp/pull/36) | Reference host | Frame completion after HLT without changing CPU/bus timing |
+| [37](https://github.com/RetroPortingToolKit/nesrecomp/pull/37) | Existing projects | Cycle-backend opt-in, generation dependencies, ROM identity and inventory checks |
+| [38](https://github.com/RetroPortingToolKit/nesrecomp/pull/38) | MMC5 reference timing | Sample PPU /RD at the CPU edge before register accesses advance master ticks |
 
 [MAPPERS.md](MAPPERS.md) contains board-specific sources and limits.
 [PROJECTS.md](PROJECTS.md) explains the build integration and the boundary for

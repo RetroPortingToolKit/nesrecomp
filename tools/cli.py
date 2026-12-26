@@ -125,7 +125,7 @@ generated source compiles; it is not a complete playable port by itself.
 To make a playable port, add game-specific configuration and integrate with
 the corresponding NESRecomp runner. Cycle projects use
 `runner/cyc/project.cmake` and `nesrecomp_add_cycle_game`; see
-https://github.com/mstan/nesrecomp/blob/master/runner/cyc/PROJECTS.md.
+https://github.com/RetroPortingToolKit/nesrecomp/blob/master/runner/cyc/PROJECTS.md.
 Existing game repositories are also useful starting points.
 '''
     metadata = {

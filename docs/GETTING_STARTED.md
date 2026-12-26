@@ -22,7 +22,7 @@ New-Item -ItemType Directory -Force D:\NESDev\Temp | Out-Null
 $env:TEMP = 'D:\NESDev\Temp'
 $env:TMP = $env:TEMP
 Set-Location D:\NESDev
-git clone --recurse-submodules https://github.com/mstan/nesrecomp.git
+git clone --recurse-submodules https://github.com/RetroPortingToolKit/nesrecomp.git
 Set-Location nesrecomp
 cmake -S recompiler -B build/recompiler -G 'Visual Studio 17 2022' -A x64
 cmake --build build/recompiler --config Release --parallel
