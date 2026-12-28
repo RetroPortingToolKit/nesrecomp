@@ -3,6 +3,7 @@
 
 #include "cyc_video.h"
 #include "hw_internal.h"
+#include "nes_remix.h"
 
 #include <string.h>
 
@@ -174,7 +175,7 @@ void cyc_render_sprites(uint32_t *out, int width, int height, int native_x0, con
 
 /* ---- presenting ---- */
 
-const uint32_t *cyc_render_present(int *width, int *height)
+static const uint32_t *cyc_render_present_base(int *width, int *height)
 {
     int w = cyc_video_width();
     *height = 240;
@@ -230,4 +231,17 @@ const uint32_t *cyc_render_present(int *width, int *height)
     s_composed_generation = s_generation;
     s_composed_width = w;
     return s_canvas;
+}
+
+const uint32_t *cyc_render_present(int *width, int *height)
+{
+    int w = 0, h = 0;
+    const uint32_t *base = cyc_render_present_base(&w, &h);
+    if (nes_remix_is_active()) {
+        const uint32_t *remixed = nes_remix_present(base, w, h, s_generation, width, height);
+        if (remixed) return remixed;
+    }
+    *width = w;
+    *height = h;
+    return base;
 }

@@ -135,6 +135,7 @@ set(NESRECOMP_CYC_SOURCES
     ${NESRECOMP_CYC_DIR}/cyc_state.c
     ${NESRECOMP_CYC_DIR}/cyc_video.c
     ${NESRECOMP_CYC_DIR}/cyc_render.c
+    ${NESRECOMP_CYC_DIR}/nes_remix.c
     ${NESRECOMP_CYC_DIR}/cyc_widescreen.c
     ${NESRECOMP_CYC_DIR}/cyc_interpolation.c
     # The trusted-plugin registries (runner/include/mod_function_hooks.h,
@@ -214,7 +215,7 @@ set(NESRECOMP_CYC_LIBRARIES "")
 if(UNIX)
     # The C runtime's NTSC palette uses sin/cos. C++ oracle linking can hide
     # this dependency, but plain C executables need libm explicitly on Linux.
-    list(APPEND NESRECOMP_CYC_LIBRARIES m)
+    list(APPEND NESRECOMP_CYC_LIBRARIES m ${CMAKE_DL_LIBS})
 endif()
 
 # The TriCNES oracle: TriCNES's complete machine with the same host, writing

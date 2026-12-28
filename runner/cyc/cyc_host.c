@@ -187,6 +187,9 @@
 #include "cyc_ramview.h"
 #include "cyc_recomp.h"
 #include "cyc_render.h"
+#ifndef CYC_ORACLE
+#include "nes_remix.h"
+#endif
 #include "cyc_run.h"
 #include "cyc_session.h"
 #ifdef NESRECOMP_CYCLE_HDPACK_MODS
@@ -1908,6 +1911,10 @@ session_restart:
         fprintf(stderr, "--replay-video: invalid geometry\n"); return 2;
     }
     cyc_diagnostics_note("game presentation ready");
+    nes_remix_init(cyc_native_program_name, cyc_native_display_name);
+#ifdef NESRECOMP_NET
+    nes_remix_set_netplay_active(netcfg.enabled != 0);
+#endif
     /* Providers are settled (netplay chose its profile above): report them
      * before frame 0, in the session log of every build. */
     cyc_path_report_print(stdout, "startup");
@@ -2372,6 +2379,7 @@ int main(int argc, char **argv)
     cyc_diagnostics_startup();
 #endif
     int result = host_main(argc, argv);
+    nes_remix_shutdown();
     cyc_path_report_print(stdout, "exit");
     cyc_diagnostics_exit(result);
     return result;
