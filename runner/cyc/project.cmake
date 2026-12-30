@@ -430,6 +430,11 @@ function(nesrecomp_add_cycle_game target)
     elseif(CYC_HOST_EXTRAS)
         message(STATUS "${target}: headless; HOST_EXTRAS only matter to the window")
     endif()
+    # Optional Visual Remix adapter (cmake/NesVisualRemix.cmake), off by default.
+    # Only a mod package can activate it, so it needs the mod runtime.
+    if(NESRECOMP_ENABLE_VISUAL_REMIX AND _nes_mods)
+        nesrecomp_cyc_enable_visual_remix(${target})
+    endif()
     # The build machine's image/BIOS paths (cyc.cmake NESRECOMP_BUILD_INPUT_PATHS):
     # a headless program may default to them; a windowed one never carries them.
     get_target_property(_nes_windowed ${target} NESRECOMP_CYC_SDL)

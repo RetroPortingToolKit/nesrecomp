@@ -163,6 +163,10 @@ try {
         }
         $licenses["recomp-$provider-core-LICENSE.txt"] = Join-Path $providerRoot "recomp-$provider-core/LICENSE"
     }
+    # The optional Visual Remix adapter links recomp-remix-api (docs/VISUAL_REMIX.md).
+    if ($cache -match '(?m)^NESRECOMP_ENABLE_VISUAL_REMIX:BOOL=ON\r?$') {
+        $licenses['recomp-remix-api-LICENSE.txt'] = Join-Path $EngineRoot 'external/shared-cores/recomp-remix-api/LICENSE'
+    }
     # These are the fonts in recomp-ui's runtime manifest. The notices include
     # their upstream copyright statements and full redistribution licenses.
     foreach ($font in @(

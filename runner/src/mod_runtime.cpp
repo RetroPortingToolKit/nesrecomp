@@ -3931,6 +3931,26 @@ extern "C" int nes_mod_read_package_file(const char* package_id, const char* rel
     return 1;
 }
 
+extern "C" int nes_mod_committed_plugin_package(const char* plugin_id,
+                                                char* package_id, uint32_t package_id_cap,
+                                                char* root, uint32_t root_cap) {
+    using namespace NESRecomp;
+    if (!plugin_id || !package_id || !root || !valid_id(plugin_id)) return 0;
+    Runtime& runtime = state();
+    if (!runtime.initialized || !runtime.commit_succeeded) return 0;
+    const auto& plugins = runtime.committed.plugins;
+    const auto found = std::find_if(plugins.begin(), plugins.end(),
+        [plugin_id](const ResolvedPlugin& plugin) { return plugin.id == plugin_id; });
+    if (found == plugins.end()) return 0;
+    const Package* package = selected_package(runtime, found->package_id);
+    if (!package || !target_matches(*package, runtime)) return 0;
+    const std::string path = package->root.string();
+    if (found->package_id.size() >= package_id_cap || path.size() >= root_cap) return 0;
+    std::memcpy(package_id, found->package_id.c_str(), found->package_id.size() + 1);
+    std::memcpy(root, path.c_str(), path.size() + 1);
+    return 1;
+}
+
 extern "C" int nes_mod_runtime_initialize_c(
     const char* root, const char* game_id, const char* rom_crc32) {
     std::string error;

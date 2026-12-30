@@ -69,6 +69,9 @@
 #include "cyc_settings.h"
 #include "cyc_interpolation.h"
 #include "cyc_shader.h"
+#ifdef NESRECOMP_VISUAL_REMIX
+#include "cyc_remix.h"
+#endif
 #ifdef NESRECOMP_CYCLE_HDPACK
 #include "cyc_hdpack.h"
 #include "cyc_hd_gpu.h"
@@ -308,6 +311,10 @@ static SDL_Renderer *s_ren;
 static RpSdl2       *s_pres;
 static bool          s_tex_ok;
 static int           s_tex_w, s_tex_h;
+/* The size the picture is laid out at: window size, scaling, aim and the drive
+ * bar. The texture's own size, except for a remixed picture, which may be
+ * larger and is drawn where the game's own picture would be. */
+static int           s_view_w, s_view_h;
 static bool          s_bar;          /* dev builds: the drive bar */
 static long          s_frames_done;
 static bool          s_running = true;
@@ -620,7 +627,7 @@ static bool load_state_slot(void)
     return ok;
 }
 
-static int logical_h(void) { return s_tex_h + (s_bar ? BAR_ROWS : 0); }
+static int logical_h(void) { return s_view_h + (s_bar ? BAR_ROWS : 0); }
 
 /* The picture texture's own sampling: Linear smooths it; Nearest and Sharp
  * sample whole pixels (Sharp smooths only after its whole-pixel prescale). */
@@ -634,7 +641,7 @@ static void apply_picture_scale(void)
      * accelerated renderer can produce a black frame with that negative
      * viewport. Fit fractionally until the window is large enough, keeping
      * the player's integer-scaling preference for subsequent enlargement. */
-    SDL_bool integer = s_set.integer_scale && ow >= s_tex_w && oh >= logical_h()
+    SDL_bool integer = s_set.integer_scale && ow >= s_view_w && oh >= logical_h()
                      ? SDL_TRUE : SDL_FALSE;
     if (SDL_RenderGetIntegerScale(s_ren) != integer)
         SDL_RenderSetIntegerScale(s_ren, integer);
@@ -647,7 +654,7 @@ static void apply_picture_scale(void)
  * area the largest whole multiple that fits, else the picture's own size. */
 static void window_size(int display, int *w, int *h)
 {
-    int pw = s_tex_w, ph = logical_h(), scale = s_set.window_scale;
+    int pw = s_view_w, ph = logical_h(), scale = s_set.window_scale;
     *w = pw * scale;
     *h = ph * scale;
     SDL_Rect area;
@@ -695,22 +702,30 @@ static void apply_settings(void)
             s_window_h = wh;
         }
     }
-    SDL_RenderSetLogicalSize(s_ren, s_tex_w, logical_h());
+    SDL_RenderSetLogicalSize(s_ren, s_view_w, logical_h());
     apply_picture_scale();
     rp_sdl2_set_linear(s_pres, picture_linear());
 }
 
-static bool ensure_texture(int w, int h)
+/* A w x h texture, laid out as a view_w x view_h picture. */
+static bool ensure_texture_view(int w, int h, int view_w, int view_h)
 {
-    if (s_pres && s_tex_ok && w == s_tex_w && h == s_tex_h) return true;
-    if (s_pres) s_tex_ok = rp_sdl2_resize(s_pres, w, h) != 0;
-    else s_tex_ok = (s_pres = rp_sdl2_create(s_ren, SDL_PIXELFORMAT_ARGB8888, w, h, picture_linear())) != NULL;
+    const bool same_texture = s_pres && s_tex_ok && w == s_tex_w && h == s_tex_h;
+    if (same_texture && view_w == s_view_w && view_h == s_view_h) return true;
+    if (!same_texture) {
+        if (s_pres) s_tex_ok = rp_sdl2_resize(s_pres, w, h) != 0;
+        else s_tex_ok = (s_pres = rp_sdl2_create(s_ren, SDL_PIXELFORMAT_ARGB8888, w, h, picture_linear())) != NULL;
+    }
     s_tex_w = w;
     s_tex_h = h;
-    SDL_RenderSetLogicalSize(s_ren, s_tex_w, logical_h());
+    s_view_w = view_w;
+    s_view_h = view_h;
+    SDL_RenderSetLogicalSize(s_ren, s_view_w, logical_h());
     apply_picture_scale();
     return s_tex_ok;
 }
+
+static bool ensure_texture(int w, int h) { return ensure_texture_view(w, h, w, h); }
 
 /* Sharp: recomp-presentation-core's prescale factor (layout.hpp
  * compute_sharp_prescale_factor) for SDL's logical-size layout: the largest
@@ -722,7 +737,9 @@ static int sharp_factor(void)
     if (!s_set.sharp_filter || SDL_RenderGetIntegerScale(s_ren)) return 0;
     float sx = 0, sy = 0;
     SDL_RenderGetScale(s_ren, &sx, &sy);
-    const int f = (int)(sx < sy ? sx : sy);
+    float s = sx < sy ? sx : sy;
+    if (s_tex_w > s_view_w && s_tex_w > 0) s = s * (float)s_view_w / (float)s_tex_w;
+    const int f = (int)s;
     return f >= 2 ? f : 0;
 }
 
@@ -1734,8 +1751,8 @@ static void bar_text(int x, int y, const char *s)
 
 static void draw_drive_bar(bool loading)
 {
-    int y0 = s_tex_h;
-    SDL_Rect bar = { 0, y0, s_tex_w, BAR_ROWS };
+    int y0 = s_view_h;
+    SDL_Rect bar = { 0, y0, s_view_w, BAR_ROWS };
     SDL_SetRenderDrawColor(s_ren, 24, 24, 32, 255);
     SDL_RenderFillRect(s_ren, &bar);
     char text[64], name[24];
@@ -1768,7 +1785,7 @@ static void draw_drive_bar(bool loading)
     const char *save = cyc_host_disk_save_status();
     if (save && *save) {
         SDL_SetRenderDrawColor(s_ren, 150, 200, 255, 255);
-        bar_text(s_tex_w - 2 - (int)strlen(save) * 4, y0 + 2, save);
+        bar_text(s_view_w - 2 - (int)strlen(save) * 4, y0 + 2, save);
     }
 }
 
@@ -1868,17 +1885,38 @@ static void show(bool loading, const char *toast_title, const char *toast_body)
         }else cyc_state_ui_picture(pic,w,h);
     }
 #endif
-    if (!ensure_texture(w, h)) return;
+    /* The uploaded picture's size. Everything below is laid out at w x h. */
+    int tex_w = w, tex_h = h;
+#ifdef NESRECOMP_VISUAL_REMIX
+    /* An enabled remix package works on the finished picture, as the shader
+     * does on the texture; without one this is a null check. Never in a match
+     * (the feature is left out online as well), and not with a Zapper, whose
+     * aim is mapped through the native picture's size. */
+    if (pic && cyc_remix_active()) {
+        CycZapperState remix_gun;
+        if (s_emu_frame_active) remix_gun = s_present_zapper;
+        else cyc_zapper_state(&remix_gun);
+        bool allow_remix = !remix_gun.port;
+#ifdef NESRECOMP_NET
+        allow_remix = allow_remix && !nes_netplay_active();
+#endif
+        int remix_w = 0, remix_h = 0;
+        const uint32_t *remixed = allow_remix ?
+            cyc_remix_process(pic, w, h, !s_emu_frame_active, &remix_w, &remix_h) : NULL;
+        if (remixed) { pic = remixed; tex_w = remix_w; tex_h = remix_h; }
+    }
+#endif
+    if (!ensure_texture_view(tex_w, tex_h, w, h)) return;
 #ifndef CYC_WITH_RECOMP_UI
     /* no runtime UI: the toast goes into a copy of the picture */
     static uint32_t *copy;
     static size_t copy_len;
     if (toast_title) {
-        size_t need = (size_t)w * (size_t)h;
+        size_t need = (size_t)tex_w * (size_t)tex_h;
         if (need > copy_len) { free(copy); copy = (uint32_t *)malloc(need * 4); copy_len = copy ? need : 0; }
         if (copy) {
             memcpy(copy, pic, need * 4);
-            cyc_overlay_toast(copy, w, h, toast_title, toast_body);
+            cyc_overlay_toast(copy, tex_w, tex_h, toast_title, toast_body);
             pic = copy;
         }
     }
@@ -1886,7 +1924,7 @@ static void show(bool loading, const char *toast_title, const char *toast_body)
     (void)toast_title;
     (void)toast_body;
 #endif
-    if(!gpu_texture)rp_sdl2_upload(s_pres, pic, w * 4);
+    if(!gpu_texture)rp_sdl2_upload(s_pres, pic, tex_w * 4);
     SDL_SetRenderDrawColor(s_ren, 0, 0, 0, 255);
     SDL_RenderClear(s_ren);
     SDL_Rect dst = { 0, 0, w, h };
@@ -2245,8 +2283,8 @@ int cyc_sdl_main(const char *title_in, int scale)
     else
 #endif
     picture(&w, &h);
-    s_tex_w = w;
-    s_tex_h = h;
+    s_tex_w = s_view_w = w;
+    s_tex_h = s_view_h = h;
     int win_w, win_h;
     window_size(0, &win_w, &win_h);             /* centred windows open on the first display */
     s_window_w = win_w;
@@ -2898,6 +2936,9 @@ int cyc_sdl_main(const char *title_in, int scale)
     cyc_hd_gpu_destroy(s_hd_gpu,false);s_hd_gpu=NULL;
 #endif
     cyc_shader_destroy(s_shader,false);s_shader=NULL;s_shader_tried=false;
+#ifdef NESRECOMP_VISUAL_REMIX
+    cyc_remix_shutdown();    /* its context first, then its buffers; before the renderer goes */
+#endif
     pointer_hidden(false);   /* the launcher and the desktop get the pointer back */
     rp_sdl2_destroy(s_pres);   /* before its renderer */
     s_pres = NULL;

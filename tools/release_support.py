@@ -56,6 +56,9 @@ def collect_licenses(stage, cache, project):
     for provider in ('mod', 'persistence', 'input', 'diagnostics', 'audio', 'presentation'):
         directory = Path(cache.get('NESRECOMP_SHARED_CORE_ROOT', str(engine / 'external/shared-cores')))
         notices['recomp-' + provider + '-core-LICENSE.txt'] = directory / ('recomp-' + provider + '-core') / 'LICENSE'
+    # The optional Visual Remix adapter links recomp-remix-api (docs/VISUAL_REMIX.md).
+    if str(cache.get('NESRECOMP_ENABLE_VISUAL_REMIX', '')).upper() in ('ON', '1', 'TRUE', 'YES'):
+        notices['recomp-remix-api-LICENSE.txt'] = engine / 'external/shared-cores/recomp-remix-api/LICENSE'
     dest = stage / 'licenses'
     dest.mkdir(exist_ok=True)
     for name, path in notices.items():

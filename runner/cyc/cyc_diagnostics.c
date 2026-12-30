@@ -38,6 +38,9 @@
 #endif
 #define close_fd close
 #endif
+#ifdef NESRECOMP_VISUAL_REMIX
+#include "cyc_remix.h"
+#endif
 #ifndef CYC_BUILD_VERSION
 #define CYC_BUILD_VERSION "development"
 #endif
@@ -281,8 +284,14 @@ bool cyc_diagnostics_enable(void)
     if (!s_exit_registered) { atexit(diagnostics_at_exit); s_exit_registered = true; }
     redirect_stream(stdout, fd, &s_saved_out);
     redirect_stream(stderr, fd, &s_saved_err); s_err_redirected = s_saved_err >= 0;
+    const char *version = CYC_BUILD_VERSION;
+#ifdef NESRECOMP_VISUAL_REMIX
+    /* Names a linked remix core; with none this is CYC_BUILD_VERSION itself. */
+    char remix_version[160];
+    version = cyc_remix_format_build_version(version, remix_version, sizeof remix_version);
+#endif
     cyc_diagnostics_note("session version=%s revision=%s pointer_bits=%u time=UTC backend=cycle",
-        CYC_BUILD_VERSION, CYC_BUILD_REVISION, (unsigned)(8 * sizeof(void *)));
+        version, CYC_BUILD_REVISION, (unsigned)(8 * sizeof(void *)));
 #ifdef _WIN32
     s_log_handle = (HANDLE)_get_osfhandle(fd);
     s_shutdown = s_crashing = 0;
