@@ -17,6 +17,8 @@
 # The runtime is C11. The replay archive, oracle and recomp-ui glue use C++.
 
 include("${CMAKE_CURRENT_LIST_DIR}/../../cmake/NesSharedRuntime.cmake")
+# Optional, off by default: NESRECOMP_ENABLE_VISUAL_REMIX (docs/VISUAL_REMIX.md).
+include("${CMAKE_CURRENT_LIST_DIR}/../../cmake/NesVisualRemix.cmake")
 
 set(NESRECOMP_CYC_DIR ${CMAKE_CURRENT_LIST_DIR})
 include("${NESRECOMP_CYC_DIR}/../recomp_net.cmake")

@@ -69,6 +69,9 @@
 #include "cyc_settings.h"
 #include "cyc_interpolation.h"
 #include "cyc_shader.h"
+#ifdef NESRECOMP_VISUAL_REMIX
+#include "cyc_remix.h"
+#endif
 #ifdef NESRECOMP_CYCLE_HDPACK
 #include "cyc_hdpack.h"
 #include "cyc_hd_gpu.h"
@@ -1868,6 +1871,25 @@ static void show(bool loading, const char *toast_title, const char *toast_body)
         }else cyc_state_ui_picture(pic,w,h);
     }
 #endif
+#ifdef NESRECOMP_VISUAL_REMIX
+    /* An enabled remix package works on the finished picture, as the shader
+     * does on the texture; without one this is a null check. Never in a match
+     * (the feature is left out online as well), and not with a Zapper, whose
+     * aim is mapped through the native picture's size. */
+    if (pic && cyc_remix_active()) {
+        CycZapperState remix_gun;
+        if (s_emu_frame_active) remix_gun = s_present_zapper;
+        else cyc_zapper_state(&remix_gun);
+        bool allow_remix = !remix_gun.port;
+#ifdef NESRECOMP_NET
+        allow_remix = allow_remix && !nes_netplay_active();
+#endif
+        int remix_w = 0, remix_h = 0;
+        const uint32_t *remixed = allow_remix ?
+            cyc_remix_process(pic, w, h, s_picture_rendered && !s_emu_frame_active, &remix_w, &remix_h) : NULL;
+        if (remixed) { pic = remixed; w = remix_w; h = remix_h; }
+    }
+#endif
     if (!ensure_texture(w, h)) return;
 #ifndef CYC_WITH_RECOMP_UI
     /* no runtime UI: the toast goes into a copy of the picture */
@@ -2898,6 +2920,9 @@ int cyc_sdl_main(const char *title_in, int scale)
     cyc_hd_gpu_destroy(s_hd_gpu,false);s_hd_gpu=NULL;
 #endif
     cyc_shader_destroy(s_shader,false);s_shader=NULL;s_shader_tried=false;
+#ifdef NESRECOMP_VISUAL_REMIX
+    cyc_remix_shutdown();    /* its context first, then its buffers; before the renderer goes */
+#endif
     pointer_hidden(false);   /* the launcher and the desktop get the pointer back */
     rp_sdl2_destroy(s_pres);   /* before its renderer */
     s_pres = NULL;

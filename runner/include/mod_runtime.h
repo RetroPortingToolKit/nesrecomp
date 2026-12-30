@@ -235,6 +235,14 @@ const char* nes_mod_external_rom_path(const char* package_id,
 int nes_mod_read_package_file(const char* package_id, const char* relative,
                               uint8_t** out, uint32_t* out_len);
 
+/* The committed package that enabled a trusted plugin: its id and the installed
+ * folder that holds its data files, for a plugin whose data is a whole folder.
+ * Returns 0 unless plugin_id is part of the successfully committed plan and
+ * both buffers are large enough. Nothing is read from disk. */
+int nes_mod_committed_plugin_package(const char* plugin_id,
+                                     char* package_id, uint32_t package_id_cap,
+                                     char* root, uint32_t root_cap);
+
 typedef struct NESModHdNativeArea {
     unsigned x0, y0, x1, y1;  /* Half-open bounds at native resolution. */
 } NESModHdNativeArea;

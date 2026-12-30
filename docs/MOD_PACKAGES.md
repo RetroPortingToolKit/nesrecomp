@@ -7,6 +7,11 @@ target's name (lower case, `-` for other characters); configure prints which.
 `MODS` is still accepted, and gives a headless target the runtime. Add
 `HD_PACKS` to that call to provide the framework's shared HD pack plugin.
 
+A build made with `-DNESRECOMP_ENABLE_VISUAL_REMIX=ON` also provides the
+optional `nesrecomp.visual_remix` plugin for data-only picture remix packages;
+see [VISUAL_REMIX.md](VISUAL_REMIX.md). It is off by default and not part of a
+normal build.
+
 ## Mesen HD pack features
 
 Content-free support packages should use the shared native import recipe:

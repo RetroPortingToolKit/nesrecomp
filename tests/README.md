@@ -13,6 +13,7 @@ were removed with that backend.
 | `foreign_controller/` | Foreign movement controllers (`runner/src/foreign_controller.c`) |
 | `hd_audio/` | HD-pack audio decoding (`runner/src/hdpack_audio.c`) |
 | `mod_runtime/` | Mod package runtime: external ROM gate, feature constraints and dependencies, HD packs, Mesen import |
+| `visual_remix/` | Optional Visual Remix adapter (`runner/cyc/cyc_remix.c`, `docs/VISUAL_REMIX.md`); needs the `recomp-remix-api` submodule |
 | `ppu_hle/` | HLE PPU kernel and its contract with the reference dot machine |
 | `tools/` | Shared engine tools (`verify_usa_rom.py`, `migrate_hints.py`, ...) |
 | `test_recomp_json.py` | `tools/write_recomp_json.py` |

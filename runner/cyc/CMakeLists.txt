@@ -296,6 +296,9 @@ if(SDL2_FOUND)
         nesrecomp_cyc_enable_recomp_ui(cyc_window_mods)
         unset(RECOMP_UI_ENABLE_MODS)
         nesrecomp_cyc_stage_replay_package(cyc_window_mods "cyc-replay-test" "${replay_mod_crc}")
+        if(NESRECOMP_ENABLE_VISUAL_REMIX)
+            nesrecomp_cyc_enable_visual_remix(cyc_window_mods)
+        endif()
         add_test(NAME cyc_replay_mods
             COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../../tools/cyc/test_cyc_replay.py
                     --window $<TARGET_FILE:cyc_window> --window-mods $<TARGET_FILE:cyc_window_mods>
