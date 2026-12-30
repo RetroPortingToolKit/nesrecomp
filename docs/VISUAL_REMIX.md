@@ -112,6 +112,9 @@ an enabled feature that names the plugin.
   stale one: widescreen or other non-native sizes, a picture a game composes
   itself, and pictures presented while the machine is in the middle of a frame
   (frame interpolation).
+- A remixed picture may be larger than the game's. It is drawn where the game's
+  own picture would be: the window size, integer scaling and the drive bar keep
+  following the game's size.
 - The PPU is not changed.
 
 ## Limits and safety
@@ -160,3 +163,8 @@ ctest --test-dir build/visual-remix-tests -C Release --output-on-failure
   enabled remix package.
 - `visual_remix_core`: the adapter test against `RECOMP_REMIX_CORE_DIR` when one
   is given.
+
+The window itself is tested by `cyc_remix_window` in `runner/cyc`'s own tests,
+when that build has mods, the option above and
+`NESRECOMP_REMIX_USE_SAMPLE_CORE=ON`: a remixed picture twice the game's size
+lands on exactly the window pixels of the unremixed one.

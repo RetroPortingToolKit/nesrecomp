@@ -298,6 +298,15 @@ if(SDL2_FOUND)
         nesrecomp_cyc_stage_replay_package(cyc_window_mods "cyc-replay-test" "${replay_mod_crc}")
         if(NESRECOMP_ENABLE_VISUAL_REMIX)
             nesrecomp_cyc_enable_visual_remix(cyc_window_mods)
+            # Reads back the window, so it needs the public sample core, whose
+            # result is known pixel by pixel.
+            if(NESRECOMP_REMIX_USE_SAMPLE_CORE AND NOT RECOMP_REMIX_CORE_DIR)
+                add_test(NAME cyc_remix_window
+                    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../../tools/cyc/test_cyc_remix_window.py
+                            --window-mods $<TARGET_FILE:cyc_window_mods>
+                            --out ${CMAKE_CURRENT_BINARY_DIR}/remix_window_test)
+                set_tests_properties(cyc_remix_window PROPERTIES TIMEOUT 300)
+            endif()
         endif()
         add_test(NAME cyc_replay_mods
             COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../../tools/cyc/test_cyc_replay.py
