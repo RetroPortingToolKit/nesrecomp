@@ -253,7 +253,7 @@ int cyc_remix_activate_package(const char *game_id, const char *display_name, co
 
 bool cyc_remix_active(void) { return s_ctx != NULL; }
 
-const uint32_t *cyc_remix_process(const uint32_t *argb, int width, int height, bool machine_picture,
+const uint32_t *cyc_remix_process(const uint32_t *argb, int width, int height, bool machine_idle,
                                   int *out_width, int *out_height)
 {
     RrmxContext *ctx = s_ctx;
@@ -271,11 +271,15 @@ const uint32_t *cyc_remix_process(const uint32_t *argb, int width, int height, b
     /* The core may change its frame in place; the caller's picture is not its. */
     memcpy(s_frame, argb, count * sizeof *s_frame);
 
-    /* Only the machine's own native picture is described. A wider, composed,
-     * game-drawn or HD picture is a plain frame: an empty list, never a stale one. */
+    /* Only the machine's own native picture is described. A game that supplies
+     * its own picture hands over a copy, so the pixels decide, not the pointer.
+     * A wider, changed or HD picture is a plain frame: an empty list, never a
+     * stale one. */
     RrmxSprite2D sprites[SLOTS];
     size_t sprite_count = 0;
-    const bool native = machine_picture && width == NES_W && height == NES_H && argb == cyc_frame_argb();
+    const uint32_t *machine = cyc_frame_argb();
+    const bool native = machine_idle && width == NES_W && height == NES_H && machine &&
+                        (argb == machine || !memcmp(argb, machine, NES_W * NES_H * sizeof *argb));
     if (native) sprite_count = capture_sprites(s_frame, sprites);
     rrmx_api_submit_sprites_2d(ctx, sprite_count ? sprites : NULL, sprite_count);
     /* The background under the sprites is not available read-only (docs/VISUAL_REMIX.md). */

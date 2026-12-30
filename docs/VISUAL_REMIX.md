@@ -109,9 +109,11 @@ an enabled feature that names the plugin.
   background under the sprites, and the one capture that could give it writes a
   save-state record, so the core gets the frame and the sprite list.
 - Every other picture is passed as a plain frame with an empty list, never a
-  stale one: widescreen or other non-native sizes, a picture a game composes
-  itself, and pictures presented while the machine is in the middle of a frame
-  (frame interpolation).
+  stale one: widescreen or other non-native sizes, a picture a game changed or
+  composed itself, and pictures presented while the machine is in the middle of
+  a frame (frame interpolation). A game that supplies its own picture but left
+  the machine's pixels as they are (Super Mario Bros. with its extras off) still
+  gets the list: the pixels are compared, not where they came from.
 - A remixed picture may be larger than the game's. It is drawn where the game's
   own picture would be: the window size, integer scaling and the drive bar keep
   following the game's size.
@@ -149,7 +151,8 @@ ctest --test-dir build/visual-remix-tests -C Release --output-on-failure
 - `visual_remix_capture`: a recording core and the real machine running a
   synthetic NROM image. Sprite list against the PPU's own picture (flips,
   8x16, both priorities, the eight-sprite limit, the left-column clip, a
-  palette changed after the frame), no list for other pictures, a failed frame
+  palette changed after the frame), the same list for an unchanged copy of the
+  picture and none for a changed one or another size, a failed frame
   on a live backend, device loss and that the input picture is never written.
   Built with an address sanitizer it also checks that the core is shut down
   before the buffer it borrowed is freed.

@@ -1902,7 +1902,7 @@ static void show(bool loading, const char *toast_title, const char *toast_body)
 #endif
         int remix_w = 0, remix_h = 0;
         const uint32_t *remixed = allow_remix ?
-            cyc_remix_process(pic, w, h, s_picture_rendered && !s_emu_frame_active, &remix_w, &remix_h) : NULL;
+            cyc_remix_process(pic, w, h, !s_emu_frame_active, &remix_w, &remix_h) : NULL;
         if (remixed) { pic = remixed; tex_w = remix_w; tex_h = remix_h; }
     }
 #endif

@@ -39,11 +39,11 @@ bool cyc_remix_active(void);
  * when inactive or when the core produced nothing, so the caller presents its
  * own picture. The result stays valid until the next call here.
  *
- * machine_picture: the caller knows no machine frame is running now and the
- * picture may be the machine's own. Only then, and only for the machine's
- * native 256x240 picture itself (cyc_frame_argb), the frame's sprites are
- * listed for the core. Any other picture is passed as a plain frame. */
-const uint32_t *cyc_remix_process(const uint32_t *argb, int width, int height, bool machine_picture,
+ * machine_idle: no machine frame is running now. Only then, and only for a
+ * 256x240 picture with exactly the machine's own pixels (cyc_frame_argb, or a
+ * game's unchanged copy of it), the frame's sprites are listed for the core.
+ * Any other picture is passed as a plain frame. */
+const uint32_t *cyc_remix_process(const uint32_t *argb, int width, int height, bool machine_idle,
                                   int *out_width, int *out_height);
 
 /* Build version text. With no core linked this returns `base` itself (the

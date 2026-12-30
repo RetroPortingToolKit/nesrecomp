@@ -444,7 +444,13 @@ int main(void)
     CHECK(g_spy.count == 7);
     static uint32_t copy[W * H];
     memcpy(copy, cyc_frame_argb(), sizeof copy);
-    CHECK(cyc_remix_process(copy, W, H, true, &w, &h) != NULL);            /* a composed 256x240 picture */
+    /* a game's own picture function that left the machine's picture as it is */
+    CHECK(cyc_remix_process(copy, W, H, true, &w, &h) != NULL);
+    CHECK(g_spy.count == 7 && w == W && h == H);
+    CHECK(cyc_remix_process(copy, W, H, false, &w, &h) != NULL);
+    CHECK(g_spy.count == 0 && g_spy.sprites_null);
+    copy[W * H - 1] ^= 1u;                                                 /* one that drew into it */
+    CHECK(cyc_remix_process(copy, W, H, true, &w, &h) != NULL);
     CHECK(g_spy.count == 0 && g_spy.sprites_null && w == W && h == H);
     present_native();
     CHECK(g_spy.count == 7);
