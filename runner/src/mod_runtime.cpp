@@ -21,6 +21,7 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -1062,12 +1063,15 @@ std::string option_value(Runtime& runtime, const Package& package,
                                              value->second;
 }
 
+bool target_matches(const Runtime& runtime, std::string_view game_id, std::string_view rom_crc32) {
+    return runtime.game_id == game_id && runtime.rom_crc32 == rom_crc32;
+}
+
 bool target_matches(const Package& package, const Runtime& runtime) {
     return std::any_of(
         package.targets.begin(), package.targets.end(),
         [&](const Target& target) {
-            return target.game_id == runtime.game_id &&
-                   target.rom_crc32 == runtime.rom_crc32;
+            return target_matches(runtime, target.game_id, target.rom_crc32);
         });
 }
 
@@ -1767,7 +1771,13 @@ bool snapshot_hd_pack(Runtime& runtime, const Validation& plan,
             add(file.lexically_relative(directory).generic_string()); add(hash);
         }
         std::vector<uint8_t> payload, original_payload, patched_image;
-        if (patch_relative.empty() && descriptor->artwork_provider.empty() && !imported.patches.empty()) {
+        // A verified provider binds these exact rules to the launcher's cartridge
+        // identity. Its artwork uses no IPS, so the download's full-file hashes
+        // (which include the iNES header) are only needed for other imports.
+        if (imported.artwork_provider && rom.empty()) {
+            set_error(error, "HD artwork requires the verified original ROM"); return false;
+        }
+        if (patch_relative.empty() && !imported.artwork_provider && !imported.patches.empty()) {
             if (rom.empty() || !read_file(rom, content, error)) {
                 set_error(error, "HD overlay requires the verified original iNES image"); return false;
             }
@@ -1813,7 +1823,7 @@ bool snapshot_hd_pack(Runtime& runtime, const Validation& plan,
             } else patched_image = std::move(image);
         } else if (descriptor->require_patch || !descriptor->patched_rom_crc32.empty()) {
             set_error(error, "The selected Mesen pack is missing its required IPS patch"); return false;
-        } else if (!imported.supported_roms.empty()) {
+        } else if (!imported.artwork_provider && !imported.supported_roms.empty()) {
             std::vector<uint8_t> image;
             if (rom.empty() || !read_file(rom, image, error) ||
                 std::find(imported.supported_roms.begin(), imported.supported_roms.end(), sha1_hex(image)) == imported.supported_roms.end()) {
@@ -2325,8 +2335,8 @@ bool verify_mesen_artwork(const Runtime& runtime, const HdPack& descriptor,
     }
     const auto& providers = registered_hd_artwork_providers();
     const auto found = providers.find(descriptor.artwork_provider);
-    if (found == providers.end() || runtime.game_id != found->second->game_id ||
-        runtime.rom_crc32 != found->second->rom_crc32) {
+    if (found == providers.end() ||
+        !target_matches(runtime, found->second->game_id, found->second->rom_crc32)) {
         set_error(error, "No native artwork provider is available for this ROM revision");
         return false;
     }
