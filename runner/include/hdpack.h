@@ -50,6 +50,7 @@ typedef struct {
     uint8_t        bg_ox, bg_oy;    /* within-tile pixel offset */
     uint8_t        bg_has;          /* 0: background off; bg_t16 and bg_p0-3 are the tile last drawn */
     uint8_t        bg_opaque;       /* the native BG pixel is not color 0 */
+    uint8_t        bg_hm;           /* show the art mirrored left to right; the tile itself is not */
     uint32_t       bg_argb;         /* original BG color (fallback when unmatched) */
     uint32_t       backdrop;        /* universal bg color (transparent HD BG -> this) */
 
@@ -82,18 +83,26 @@ int  hdpack_resize(int native_w);
  * `map` moves the position of each tileAtPosition condition of the loaded pack. */
 void hdpack_map_tile_positions(void (*map)(int *x, int *y));
 
+/* What memory conditions read at a CPU address instead of the game's own value:
+ * nonzero with *value set, or 0. Lasts until the pack is unloaded. */
+void hdpack_condition_memory(int (*read)(uint16_t address, uint8_t *value));
+
 /* Rules know one screen; while a game scrolls from one room to the next, two are
  * in view. For the background tiles of the next picture from line first_row
  * down, conditions on CPU `address` (where the game keeps its room) read room()
  * for the tile's own pixel, and a tileNearby place outside those lines, or past
  * a side of the screen, shows what outside() stores in *tile. outside() returns
  * 0 where it knows nothing: the place counts as without a room change. Layers
- * and sprites are unaffected. NULL ends it. */
+ * and sprites are unaffected. NULL ends it.
+ * moved_down: one room, that many lines below its resting place. A tileAtPosition
+ * place from line rest_row down moves along, for whatever asks; out of view,
+ * outside() tells what is there. */
 typedef struct HdRoomChange {
     int first_row;
     uint32_t address;
     uint8_t (*room)(int x, int y);
     int (*outside)(int x, int y, int place_x, int place_y, HdPixel *tile);
+    int moved_down, rest_row;
 } HdRoomChange;
 void hdpack_room_change(const HdRoomChange *change);
 

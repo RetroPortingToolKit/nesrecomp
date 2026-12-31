@@ -70,6 +70,9 @@ static void check_page_cache(void)
     pixels[0].sp_behind=3;pixels[0].sp_front=2;assert(!cyc_hd_gpu_cache_prepare(&c,&f,3,1000000));
     pixels[0].sp_behind=pixels[0].sp_front=1;sprites[1].flags=HD_JOB_NATIVE;
     assert(!cyc_hd_gpu_cache_prepare(&c,&f,3,1000000));
+    pixels[0].flags|=HD_JOB_HMIRROR;sprites[1].flags=0;assert(cyc_hd_gpu_cache_prepare(&c,&f,3,1000000));
+    pixels[0].flags|=HD_JOB_VMIRROR;assert(!cyc_hd_gpu_cache_prepare(&c,&f,3,1000000));
+    pixels[0].flags=HD_JOB_IMAGE;
     sprites[1].flags=0;assert(cyc_hd_gpu_cache_prepare(&c,&f,3,1000000));
     cyc_hd_gpu_cache_destroy(&c);
     assert(!c.image_meta && !c.page_slots && !c.slot_pages && !c.needed_count);
@@ -301,7 +304,7 @@ int main(void) {
                 p->bg_has=(x+y+q)%11!=0;p->bg_opaque=(x+2*y+q)%4!=0;
                 p->bg_index=k+4;p->bg_t16=patterns[k];
                 p->bg_p0=(q%4==2)?0x20:0x0f;p->bg_p1=1;p->bg_p2=2;p->bg_p3=3;
-                p->bg_ox=x&7;p->bg_oy=y&7;
+                p->bg_ox=x&7;p->bg_oy=y&7;p->bg_hm=(x/8+y/8)&1;
                 p->backdrop=0xff112233;p->bg_argb=0xff678901;
                 p->tint=(uint8_t)(q%3==1?(x/4+y/9+q)&HD_TINT_MASK:0);
                 /* Zero to four sprites, both priorities, with and without a

@@ -60,6 +60,7 @@ bool cyc_hdpack_mod_prepare(void) {
         }
         if(pack->artwork_provider && pack->artwork_provider->tile_position)
             hdpack_map_tile_positions(pack->artwork_provider->tile_position);
+        if(pack->artwork_provider)hdpack_condition_memory(pack->artwork_provider->condition_memory);
         if(pack->patched_payload &&
            !cyc_mod_apply_cart_payload_guarded(pack->original_payload,
                                              pack->patched_payload,pack->payload_size)) {
@@ -223,54 +224,103 @@ static unsigned hold_background(const NESModHdArtworkProvider *provider) {
 static NESModHdRoomChange change;
 static bool changing;
 static uint64_t change_epoch=UINT64_MAX;
-static struct ShownTile {uint8_t bytes[16],pal[4],valid;} shown[60][64];
-static void picture_place(int x,int y,unsigned *map_x,unsigned *map_y) {
+static struct ShownTile {int32_t index;uint8_t bytes[16],pal[4],valid;} shown[60][64];
+/* The background is shown this many lines below the game's picture, for layers
+ * that stand there; the lines that opens at its edge are in followed[]. */
+enum {MAX_FOLLOW=16};
+static int follow_down;
+static HdRecordedPixel followed[MAX_FOLLOW*256];
+static void game_place(int x,int y,unsigned *map_x,unsigned *map_y) {
     unsigned v=hw_frame_lines[y].v;
     *map_x=(unsigned)(hdpack_line_scroll()[y].x+x)&511;
     *map_y=(v>>5&31)*8+(v>>12&7)+(v&0x800?240:0);
+}
+static void picture_place(int x,int y,unsigned *map_x,unsigned *map_y) {
+    game_place(x,y,map_x,map_y);
+    *map_y=(*map_y+480u-(unsigned)follow_down)%480;
 }
 static uint8_t tile_room(int x,int y) {
     unsigned map_x,map_y;picture_place(x,y,&map_x,&map_y);
     return change.room(map_x,map_y);
 }
+static int name_table_tile(unsigned x,unsigned y,uint8_t *tile,uint8_t *palette) {
+    unsigned table=0x2000u|(x&256)<<2|(y>=240?0x800u:0);
+    x=(x&255)/8;y=y%240/8;
+    *tile=cyc_render_nametable((uint16_t)(table|y<<5|x));
+    *palette=cyc_render_nametable((uint16_t)(table|0x3c0u|y/4<<3|x/4))>>((y&2)*2+(x&2))&3;
+    return 1;
+}
+/* The background at a name-table place out of view, as line y would show it. */
+static bool unseen_pixel(unsigned map_x,unsigned map_y,int y,HdRecordedPixel *r) {
+    uint8_t tile,palette;
+    memset(r,0,sizeof *r);r->bg_index=-1;r->bg_x=map_x&7;r->bg_y=map_y&7;r->backdrop=ppu.palette[0];
+    if(change.moved_down?name_table_tile(map_x,map_y,&tile,&palette):
+       change.coming_tile && change.coming_tile(map_x,map_y,&tile,&palette)) {
+        unsigned base=(hw_frame_lines[y].ctrl&0x10u)<<8|(unsigned)tile<<4;
+        for(unsigned i=0;i<16;i++)r->bg_tile[i]=cyc_render_chr((uint16_t)(base+i));
+        if(!hw_cart.chr_ram)r->bg_index=(int32_t)(hw_cart_chr_index((uint16_t)base)/16);
+        memcpy(r->bg_pal,&ppu.palette[(palette&3)*4],4);r->bg_pal[0]=ppu.palette[0];
+    } else {
+        const struct ShownTile *tile_shown=&shown[map_y/8][map_x/8];
+        if(!tile_shown->valid)return false;
+        memcpy(r->bg_tile,tile_shown->bytes,16);memcpy(r->bg_pal,tile_shown->pal,4);r->bg_index=tile_shown->index;
+    }
+    r->bg_valid=1;
+    r->bg_color=(uint8_t)((r->bg_tile[r->bg_y]>>(7-r->bg_x)&1)|(r->bg_tile[r->bg_y+8]>>(7-r->bg_x)&1)<<1);
+    return true;
+}
 static int outside_tile(int x,int y,int place_x,int place_y,HdPixel *p) {
-    static uint8_t bytes[16];
+    static HdRecordedPixel r;
     unsigned map_x,map_y;picture_place(x,y,&map_x,&map_y);
     map_x=(map_x+(unsigned)(place_x-x))&511;map_y=(map_y+480u+(unsigned)(place_y-y))%480;
-    uint8_t tile,palette;
-    memset(p,0,sizeof *p);p->bg_has=1;p->bg_t16=bytes;
-    if(change.coming_tile && change.coming_tile(map_x,map_y,&tile,&palette)) {
-        unsigned base=(hw_frame_lines[y].ctrl&0x10u)<<8|(unsigned)tile<<4;
-        for(unsigned i=0;i<16;i++)bytes[i]=cyc_render_chr((uint16_t)(base+i));
-        p->bg_index=hw_cart.chr_ram?-1:(int32_t)(hw_cart_chr_index((uint16_t)base)/16);
-        const uint8_t *color=&ppu.palette[(palette&3)*4];
-        p->bg_p0=ppu.palette[0];p->bg_p1=color[1];p->bg_p2=color[2];p->bg_p3=color[3];
-        return 1;
-    }
-    const struct ShownTile *tile_shown=&shown[map_y/8][map_x/8];
-    if(!tile_shown->valid)return 0;
-    memcpy(bytes,tile_shown->bytes,16);p->bg_index=-1;
-    p->bg_p0=tile_shown->pal[0];p->bg_p1=tile_shown->pal[1];p->bg_p2=tile_shown->pal[2];p->bg_p3=tile_shown->pal[3];
+    if(!unseen_pixel(map_x,map_y,y,&r))return 0;
+    memset(p,0,sizeof *p);p->bg_has=1;p->bg_t16=r.bg_tile;p->bg_index=r.bg_index;
+    p->bg_p0=r.bg_pal[0];p->bg_p1=r.bg_pal[1];p->bg_p2=r.bg_pal[2];p->bg_p3=r.bg_pal[3];
     return 1;
+}
+/* Finds follow_down, and the lines the moved background needs from out of view. */
+static void follow_layers(void) {
+    const int first=(int)change.first_row;
+    unsigned map_x,map_y;game_place(0,first,&map_x,&map_y);
+    follow_down=0;
+    if(change.layers==NES_MOD_HD_LAYERS_WITH_PICTURE)return;
+    int down=(int)map_y-(change.layers==NES_MOD_HD_LAYERS_SCROLL?hdpack_line_scroll()[first].y:(int)change.layers_row);
+    down=(down%480+480)%480;if(down>240)down-=480;
+    if(down>MAX_FOLLOW || down<-MAX_FOLLOW)return;  /* not this scroll's picture */
+    follow_down=down;
+    const int opened=down>0?first:240+down;
+    for(int line=0;line<abs(down) && opened+line<240;line++)for(int x=0;x<256;x++) {
+        picture_place(x,opened+line,&map_x,&map_y);
+        unseen_pixel(map_x,map_y,opened+line,&followed[line*256+x]);
+    }
+}
+/* The background the picture shows at a pixel under the split. */
+static const HdRecordedPixel *followed_pixel(unsigned i) {
+    const int from=(int)(i>>8)-follow_down,first=(int)change.first_row;
+    if(from>=first && from<240)return &recorded[(unsigned)from*256+(i&255)];
+    return &followed[(from<first?from+follow_down-first:from-240)*256+(int)(i&255)];
 }
 static void follow_room_change(const NESModHdArtworkProvider *provider) {
     memset(&change,0,sizeof change);
     bool now=provider && provider->room_change && provider->room_change(&change) &&
-             change.room && change.first_row<240;
+             (change.room || change.moved_down) && change.first_row<240;
+    follow_down=0;
     if(!now){changing=false;hdpack_room_change(NULL);return;}
     if(!changing || change_epoch!=presentation_epoch)memset(shown,0,sizeof shown);
     changing=true;change_epoch=presentation_epoch;
     for(int y=(int)change.first_row;y<240;y++) {
-        unsigned map_x,map_y;picture_place(0,y,&map_x,&map_y);
+        unsigned map_x,map_y;game_place(0,y,&map_x,&map_y);
         if((map_y&7) && y!=(int)change.first_row)continue;
         for(int x=0;x<256;x+=8-(int)((map_x+(unsigned)x)&7)) {
             const HdRecordedPixel *r=&recorded[y*256+x];
             if(!r->bg_valid)continue;
             struct ShownTile *to=&shown[map_y/8%60][((map_x+(unsigned)x)&511)/8];
-            memcpy(to->bytes,r->bg_tile,16);memcpy(to->pal,r->bg_pal,4);to->valid=1;
+            memcpy(to->bytes,r->bg_tile,16);memcpy(to->pal,r->bg_pal,4);to->index=r->bg_index;to->valid=1;
         }
     }
-    const HdRoomChange rooms={(int)change.first_row,change.room_address,tile_room,outside_tile};
+    follow_layers();
+    const HdRoomChange rooms={(int)change.first_row,change.room_address,change.room?tile_room:NULL,outside_tile,
+                              (int)change.moved_down,(int)change.rest_row};
     hdpack_room_change(&rooms);
 }
 #endif
@@ -289,6 +339,7 @@ static void prepare_pixels(void) {
     const NESModHdPack *pack=nes_mod_hd_pack();
     const NESModHdArtworkProvider *provider=pack?pack->artwork_provider:NULL;
     const uint8_t *asked=NULL,*art=NULL,*sprite_asked=NULL,*sprite_art=NULL;
+    const uint8_t *mirror_asked=NULL,*mirror_art=NULL;
     const unsigned held_from=hold_background(provider)*256u;
     follow_room_change(provider);
 #endif
@@ -297,6 +348,7 @@ static void prepare_pixels(void) {
         const HdRecordedPixel *b=r;
 #ifdef NESRECOMP_CYCLE_HDPACK_MODS
         if(i>=held_from)b=&held[i];
+        else if(follow_down && i>=change.first_row*256u)b=followed_pixel(i);
 #endif
         p->bg_index=b->bg_index;p->bg_t16=b->bg_tile;p->bg_has=b->bg_valid;
         p->bg_p0=b->bg_pal[0];p->bg_p1=b->bg_pal[1];p->bg_p2=b->bg_pal[2];p->bg_p3=b->bg_pal[3];
@@ -305,6 +357,10 @@ static void prepare_pixels(void) {
         if(provider && provider->art_pattern && b->bg_valid) {
             if(!asked || memcmp(asked,b->bg_tile,16)){asked=b->bg_tile;art=provider->art_pattern(asked);}
             if(art)p->bg_t16=art;
+        }
+        if(provider && provider->mirrored_art && b->bg_valid) {
+            if(!mirror_asked || memcmp(mirror_asked,b->bg_tile,16)){mirror_asked=b->bg_tile;mirror_art=provider->mirrored_art(mirror_asked);}
+            if(mirror_art){p->bg_t16=mirror_art;p->bg_hm=1;}
         }
 #endif
         p->tint=(uint8_t)((r->mask&1)|r->mask>>5<<1);

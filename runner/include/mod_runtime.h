@@ -250,7 +250,19 @@ typedef struct NESModHdRoomChange {
     /* The background tile and palette number the game will bring to a place it
      * may not have drawn yet, or 0. */
     int (*coming_tile)(unsigned x, unsigned y, uint8_t *tile, uint8_t *palette);
+    /* The pack may place its layers a few lines off the game's picture while it
+     * scrolls. Says where they stand, and the game's background tiles follow
+     * them: with layers_row, that name-table row shows at line first_row; with
+     * layers_scroll, the row the scroll register held as that line began. */
+    int layers;               /* NES_MOD_HD_LAYERS_... */
+    unsigned layers_row;
+    /* One room that has moved down by this many lines from where it rests, as an
+     * inventory drops from above, with the name table still holding all of it.
+     * room may be NULL. A place a tileAtPosition condition names from line
+     * rest_row down moves with the room, also out of view. */
+    unsigned moved_down, rest_row;
 } NESModHdRoomChange;
+enum { NES_MOD_HD_LAYERS_WITH_PICTURE, NES_MOD_HD_LAYERS_ROW, NES_MOD_HD_LAYERS_SCROLL };
 
 typedef struct NESModHdArtworkProvider {
     const char *id;
@@ -275,6 +287,13 @@ typedef struct NESModHdArtworkProvider {
      * its own room: a condition on the room, and tileNearby places that are
      * still or already out of view. */
     int (*room_change)(NESModHdRoomChange *change);
+    /* Optional: a background tile the pack has no art for although it is another
+     * tile's mirror image. Returns the 16 pattern bytes of that other tile, whose
+     * art is then shown mirrored left to right, or NULL. */
+    const uint8_t *(*mirrored_art)(const uint8_t pattern[16]);
+    /* Optional: nonzero when the pack's memory conditions are to read *value at
+     * a CPU address instead of what the game keeps there. */
+    int (*condition_memory)(uint16_t address, uint8_t *value);
 } NESModHdArtworkProvider;
 int nes_mod_register_hd_artwork_provider(const NESModHdArtworkProvider *provider);
 

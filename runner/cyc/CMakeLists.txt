@@ -86,6 +86,12 @@ foreach(kind rules scroll)
     add_test(NAME cyc_hdpack_${kind} COMMAND cyc_hdpack_${kind}_test)
 endforeach()
 
+# What a title's artwork provider says about the background, as prepared pixels.
+add_executable(cyc_hdpack_provider_test tests/hdpack_provider_probe.c)
+target_include_directories(cyc_hdpack_provider_test PRIVATE ${NESRECOMP_CYC_INCLUDE_DIRS}
+    ${CMAKE_CURRENT_SOURCE_DIR}/../include)
+add_test(NAME cyc_hdpack_provider COMMAND cyc_hdpack_provider_test)
+
 add_executable(cyc_hdpack_image_test tests/hdpack_image_selftest.cpp)
 target_include_directories(cyc_hdpack_image_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../src ${CMAKE_CURRENT_SOURCE_DIR}/../include)

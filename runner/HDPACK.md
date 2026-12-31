@@ -188,7 +188,12 @@ game's picture is laid out differently. `held_background` holds the background t
 while the pack holds its layers still over a picture that moves. `room_change` tells
 which room each part of a scrolling picture shows, and which tiles are still to come:
 the pack's tile rules then see every background tile in its own room, also where a
-`tileNearby` place lies behind a status bar or past the edge of the screen.
+`tileNearby` place lies behind a status bar or past the edge of the screen. It can
+also say where the pack's layers stand when that is a few lines off the game's
+scroll (the tiles then follow the layers), and that an inventory has pushed one room
+down: `tileAtPosition` places then move with the room, and what has left the screen
+is read from the name table. `mirrored_art` gives a background tile the mirrored art
+of another, and `condition_memory` replaces what the pack's memory conditions read.
 
 Zelda Remastered's cycle preview uses its locally IPS-patched ROM and the
 existing texture/background sampler. The tested pack contains one missing

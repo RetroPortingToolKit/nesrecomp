@@ -49,7 +49,7 @@ static inline const uint32_t *hdpack_image_run(const HdJobImage *im, uint32_t x,
 }
 
 /* Eight uint32 words, in this order, for two RGBA32UI job texels. flags holds
- * the background tile's mode (skip/solid/image) and the pixel's tint, or
+ * the background tile's mode (skip/solid/image), its H mirror and the pixel's tint, or
  * HD_JOB_NATIVE. An image's
  * uv packs native tile offsets x|(y<<8). The pixel's sprites are the
  * sp_behind + sp_front consecutive HdJobSprites from sp_first, back to front:
