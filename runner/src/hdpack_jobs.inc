@@ -277,7 +277,7 @@ const HdJobFrame *hdpack_prepare_jobs_with_native_area(const uint32_t *native, i
                 if (!bg->fully_transparent) {
                     j->bg_image = bg->job_image;
                     j->bg_uv = p->bg_ox | ((uint32_t)p->bg_oy << 8);
-                    j->flags = HD_JOB_IMAGE;
+                    j->flags = HD_JOB_IMAGE | (p->bg_hm ? HD_JOB_HMIRROR : 0);
                     hidden = !bg->has_transparent;
                 }
             } else if (s_opt_debug || (!hide_bg && p->bg_opaque)) {
@@ -457,7 +457,7 @@ int hdpack_render_jobs(const HdJobFrame *f, unsigned scale, uint32_t *out, size_
         const HdJobPixel *j = &f->pixels[(size_t)y * f->width + x];
         if (job_tile_block(f, scale, out + (size_t)y * scale * pitch + (size_t)x * scale,
                            pitch, j->flags & HD_JOB_MODE_MASK,
-                           j->bg_image, j->bg_uv, j->bg_color, 0)) return -1;
+                           j->bg_image, j->bg_uv, j->bg_color, j->flags)) return -1;
     }
     for (uint32_t i = f->under_end; i < f->mid_end; ++i)
         if (job_background_rows(f, &f->backgrounds[i], 0, scale, out, pitch)) return -1;

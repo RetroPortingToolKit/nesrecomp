@@ -52,7 +52,7 @@ static const char hd_gpu_fragment[] =
     "if(n.y>=hud_rows)u=band(u,0,behind_end,n,sub);"
     "u=sprite_run(u,b.x,b.y,sub);"
     "if(n.y>=hud_rows)u=band(u,behind_end,under_end,n,sub);"
-    "u=tile(u,b.w&3u,a.y,a.z,a.w,0u,sub);"
+    "u=tile(u,b.w&3u,a.y,a.z,a.w,b.w&16u,sub);"
     "u=band(u,under_end,mid_end,n,sub);"
     "u=sprite_run(u,b.x+b.y,b.z,sub);"
     "u=band(u,mid_end,bg_count,n,sub);"

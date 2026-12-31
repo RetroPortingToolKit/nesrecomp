@@ -296,6 +296,7 @@ typedef struct {
 
 static HdRoomChange s_change;          /* two rooms in view, while s_in_change */
 static int          s_in_change;
+static int (*s_condition_memory)(uint16_t address, uint8_t *value);
 
 /* Evaluate a tile/background's [cond] gate at pixel (x,y) (impl below). */
 static int cond_eval(struct HdCond *c, int x, int y, const HdMatch *cur);
@@ -1048,6 +1049,7 @@ void hdpack_map_tile_positions(void (*map)(int *x, int *y)) {
     for (int i = 0; i < s_cond_count; i++)
         if (s_cond_all[i]->type == CT_TILE_AT_POS) map(&s_cond_all[i]->x, &s_cond_all[i]->y);
 }
+void hdpack_condition_memory(int (*read)(uint16_t address, uint8_t *value)) { s_condition_memory = read; }
 void hdpack_room_change(const HdRoomChange *change) {
     s_in_change = change != NULL;
     if (change) s_change = *change;
@@ -1124,7 +1126,7 @@ void hdpack_unload(void) {
     free(s_bgs); s_bgs = NULL; s_bg_count = s_bg_cap = 0;
     free(s_bg_sorted); s_bg_sorted = NULL;
     free(s_actbg); s_actbg = NULL; s_nact = 0;
-    s_in_change = 0;
+    s_in_change = 0; s_condition_memory = NULL;
     free(s_bg_lists); s_bg_lists = NULL; s_bg_list_count = 0;
     free(s_bg_listed); s_bg_listed = NULL;
     for (int i = 0; i < s_bgimg_count; i++) {
@@ -1490,7 +1492,9 @@ static int s_opt_hide_orig = -1;   /* unmatched tiles show backdrop, not the ori
 /* ── <condition> evaluation ───────────────────────────────────────────────── */
 
 static uint8_t read_cpu_mem(uint32_t addr) {
+    uint8_t value;
     addr &= 0xFFFF;
+    if (s_condition_memory && s_condition_memory((uint16_t)addr, &value)) return value;
     if (addr < 0x2000) return g_ram[addr & 0x07FF];
 #ifdef NESRECOMP_CYCLE_HDPACK
     return cyc_mod_peek((uint16_t)addr);   /* cartridge RAM and ROM; no side effects */
@@ -1550,7 +1554,7 @@ static int bg_matches(const HdCond *c, const HdPixel *p) {
 }
 /* During a room change a tile rule's condition on the room depends on the tile. */
 static int asks_room(const HdCond *c) {
-    return s_in_change && !c->is_ppu &&
+    return s_in_change && s_change.room && !c->is_ppu &&
            ((c->type == CT_MEM_CHECK_CONST && c->operandA == s_change.address) ||
             (c->type == CT_MEM_CHECK && (c->operandA == s_change.address || c->operandB == s_change.address)));
 }
@@ -1570,6 +1574,14 @@ static int cond_in_change(const HdCond *c, int x, int y) {
     HdPixel tile;
     if (px >= 0 && px < s_native_w && py >= s_change.first_row && py < 240) return -1;
     return s_change.outside(x, y, px, py, &tile) ? bg_matches(c, &tile) : -1;
+}
+/* A fixed place in a room that has moved down on the screen. */
+static int moved_place_matches(const HdCond *c) {
+    const int y = c->y + s_change.moved_down;
+    HdPixel tile;
+    if (c->x < 0 || c->x >= s_native_w || c->y >= 240) return 0;
+    if (y < 240) return bg_matches(c, &s_pixels[y * s_native_w + c->x]);
+    return s_change.outside(c->x, 239, c->x, y, &tile) && bg_matches(c, &tile);
 }
 /* x,y / cur are the current pixel and tile (used by per-pixel conditions only). */
 static int cond_eval(HdCond *c, int x, int y, const HdMatch *cur) {
@@ -1591,6 +1603,11 @@ static int cond_eval(HdCond *c, int x, int y, const HdMatch *cur) {
             r = c->operandA ? ((uint32_t)(g_frame_count % c->operandA) >= c->operandB) : 0;
             break;
         case CT_TILE_AT_POS:
+            if (s_in_change && s_change.moved_down && c->y >= s_change.rest_row) {
+                r = moved_place_matches(c);
+                break;
+            }
+            /* fallthrough */
         case CT_SPRITE_AT_POS:
             if (c->x >= 0 && c->x < s_native_w && c->y >= 0 && c->y < 240)
                 r = tile_matches(c, c->y * s_native_w + c->x, c->type == CT_SPRITE_AT_POS);
@@ -1737,7 +1754,7 @@ static void blend_bg_block(uint32_t *dst, int hd_w, const HdBg *b, int sx, int s
  * that to remove it. Only an unmatched tile shows its original color, and only
  * where that color is not transparent. */
 static void draw_bg_tile(uint32_t *dst, int hd_w, const HdPixel *p, const HdTile *t, int hide_orig, int s) {
-    if (t) { if (!t->fully_transparent) blit_over(dst, hd_w, t, p->bg_ox, p->bg_oy, 0, 0, s); }
+    if (t) { if (!t->fully_transparent) blit_over(dst, hd_w, t, p->bg_ox, p->bg_oy, p->bg_hm, 0, s); }
     else if (s_opt_debug) fill_block(dst, hd_w, 0xFFFF00FFu, s);   /* magenta */
     else if (!hide_orig && p->bg_opaque) fill_block(dst, hd_w, p->bg_argb, s);
 }

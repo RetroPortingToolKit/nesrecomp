@@ -30,6 +30,7 @@ int hdpack_audio_define(int m,unsigned a,unsigned t,const char *d,const char *f)
     (void)m;(void)a;(void)t;(void)d;(void)f;abort();
 }
 int hdpack_audio_validate_sources(void) { abort(); }
+void hdpack_audio_alternate_registers(int a) { (void)a;abort(); }
 uint32_t hw_cart_mmc5_chr_index(uint16_t a) { (void)a;abort(); }
 uint16_t hw_cart_nt_a10(uint16_t a) { (void)a;abort(); }
 uint8_t cyc_mod_peek(uint16_t a) { return (uint8_t)(a>>8); }

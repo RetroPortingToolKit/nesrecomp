@@ -97,6 +97,13 @@ static void render(void) {
 static void move_place(int *x,int *y) { if(*x==20 && *y==20)*y=28; }
 /* The old room is 0x67, down to line 199. */
 static uint8_t room_by_line(int x,int y) {(void)x;return y<200?0x67:0x77;}
+/* $20 reads 5 to the pack, whatever the game keeps there. */
+static int five_at_20(uint16_t address,uint8_t *value) { *value=5;return address==0x20; }
+static int corner_out_of_view(int x,int y,int place_x,int place_y,HdPixel *tile) {
+    (void)x;(void)y;
+    if(place_x!=0 || place_y!=250)return 0;
+    *tile=s_pixels[142*256+10];return 1;
+}
 static int rim_known=1;
 static int rim_above(int x,int y,int place_x,int place_y,HdPixel *tile) {
     (void)x;(void)y;(void)place_x;
@@ -224,6 +231,37 @@ int main(void) {
     rim_known=1;hdpack_room_change(NULL);render();
     expect(10,150,GREEN,"after the change the room in memory counts again");
     g_ram[0xeb]=0;
+
+    /* An inventory pushes a room down 50 lines: the place a rule names goes with it. */
+    load("<condition>corner,tileAtPosition,0,64," TILE_B "," BG "\n<condition>bar,tileAtPosition,0,40," TILE_B "," BG "\n"
+         "<condition>low,tileAtPosition,0,200," TILE_B "," BG "\n"
+         "[corner]<background>layer7.png,1,0,0,5\n[bar]<background>layer8.png,1,0,0,6\n"
+         T(0,TILE_A,BG,"[low]") T(8,TILE_A,BG,"[corner]") T(16,TILE_A,BG,""));
+    background(20,150,0,1);background(0,114,1,1);background(10,142,1,1);render();
+    expect(20,150,BLUE,"the pack looks where the room rests");expect(1,0,NATIVE,"layers too");
+    const HdRoomChange pushed={114,0,NULL,corner_out_of_view,50,64};
+    hdpack_room_change(&pushed);render();
+    expect(20,150,RED,"a place that has left the screen is still known");expect(1,0,0xff000007,"the corner is found where it went");
+    background(0,40,1,1);render();
+    expect(1,0,0xff000008,"the status bar's places stay");
+    hdpack_room_change(NULL);
+
+    load("<condition>five,memoryCheckConstant,20,==,5\n<condition>same,memoryCheck,20,==,21\n"
+         T(0,TILE_A,BG,"[five&!same]") T(8,TILE_A,BG,""));
+    background(0,0,0,1);render();expect(0,0,GREEN,"memory as the game has it");
+    hdpack_condition_memory(five_at_20);render();expect(0,0,RED,"memory as the title tells the pack");
+    g_ram[0x21]=5;render();expect(0,0,GREEN,"in comparisons of two places as well");
+    g_ram[0x21]=0;load(T(0,TILE_A,BG,"")"<condition>five,memoryCheckConstant,20,==,5\n[five]<background>layer7.png,1\n");
+    render();expect(9,9,NATIVE,"a new pack reads the game's memory");
+
+    /* Mirrored art: only the picture turns, not the tile its rules ask about. */
+    load("<img>ramp.png\n<condition>origin,originPositionCheckX,==,8\n[hmirror]<tile>0," TILE_A "," BG ",0,0,1,N\n"
+         "[origin]<tile>1," TILE_A "," BG ",16,24,1,N\n");
+    HdPixel *turn=background(9,3,0,1);turn->bg_ox=1;turn->bg_oy=3;turn->bg_hm=1;
+    turn=background(10,3,0,1);turn->bg_ox=2;turn->bg_oy=3;
+    render();
+    expect(9,3,RAMP(16+6,24+3),"mirrored art starts from its other edge");
+    expect(10,3,RAMP(16+2,24+3),"its neighbour is not mirrored");
 
     /* A status bar over a room: the lines below the split scroll on their own.
      * Each layer row is the image row at top + line + that line's scroll. */
