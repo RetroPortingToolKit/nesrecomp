@@ -35,11 +35,26 @@ static inline uint32_t nes_ram_size(unsigned shift)
     return shift ? 64u << shift : 0;
 }
 
+/* Old dumping tools wrote their name over bytes 7-15 ("DiskDude!" and the
+ * like), before those bytes meant anything. NES 2.0 and clean iNES headers have
+ * bits 2-3 of byte 7 at 10 and 00; the other values are such leftovers, and only
+ * bytes 4-6 describe the cartridge (nesdev wiki, INES, "Variant comparison"). */
+static inline bool nes_header_leftovers(const uint8_t *h)
+{
+    return (h[7] & 4) != 0;
+}
+
 static inline bool nes_cart_header(const uint8_t *h, size_t size, NesCartInfo *c)
 {
     if (!h || size < 16 || memcmp(h, "NES\x1a", 4)) return false;
     memset(c, 0, sizeof(*c));
     c->nes2 = (h[7] & 12) == 8;
+    uint8_t clean[16];
+    if (nes_header_leftovers(h)) {
+        memset(clean, 0, sizeof(clean));
+        memcpy(clean, h, 7);
+        h = clean;
+    }
     c->mapper = (h[6] >> 4) | (h[7] & 240);
     c->four_screen = (h[6] >> 3) & 1;
     c->trainer = (h[6] >> 2) & 1;
@@ -196,7 +211,7 @@ static inline bool nes_cart_image(const uint8_t *image, size_t size, NesCartInfo
     if (c->chr_size > size - c->prg_size) return false;
     /* Explicit old-header RAM sizes also describe patched derivatives
      * whose payload no longer matches the original cartridge database. */
-    bool explicit_board_ram = !c->nes2 && image[8] &&
+    bool explicit_board_ram = !c->nes2 && !nes_header_leftovers(image) && image[8] &&
         (c->mapper == 1 || c->mapper == 155 || c->mapper == 2 || c->mapper == 4);
     uint32_t prg_ram = c->prg_ram, prg_nvram = c->prg_nvram;
     nes_cart_known_dump(c, image + c->data_offset, (size_t)c->prg_size + c->chr_size);
