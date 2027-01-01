@@ -7,6 +7,10 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'external/shared-cores/recomp-platform-core'))
+from recomp_build import build_command, configure_command
 
 from cli import REQUIRED_HEADERS
 
@@ -39,22 +43,14 @@ def main() -> int:
 
     build_root = root / "build" / "cli-release"
     core_build = build_root / "core"
-    pyinstaller_work = build_root / "pyinstaller"
-    dist = build_root / "dist"
     output = Path(args.output).resolve() if args.output else build_root
 
     if not build_root.resolve().is_relative_to(root.resolve()):
         raise SystemExit("CLI build directory is outside the source checkout.")
-    if build_root.exists():
-        shutil.rmtree(build_root)
-    build_root.mkdir(parents=True)
+    build_root.mkdir(parents=True, exist_ok=True)
     output.mkdir(parents=True, exist_ok=True)
-
-    run(
-        [cmake, "-S", str(root / "recompiler"), "-B", str(core_build), "-A", "x64"],
-        root,
-    )
-    run([cmake, "--build", str(core_build), "--config", "Release"], root)
+    run(configure_command(cmake, root / "recompiler", core_build, ["-A", "x64"], generator=None), root)
+    run(build_command(cmake, core_build, config="Release"), root)
 
     core_candidates = (
         core_build / "Release" / "NESRecomp.exe",
@@ -64,6 +60,13 @@ def main() -> int:
     if core is None:
         raise SystemExit("The native NESRecomp executable was not produced.")
 
+    with tempfile.TemporaryDirectory(dir=build_root) as stage:
+        return package_cli(root, Path(stage), core, output, args.python)
+
+
+def package_cli(root, build_root, core, output, python):
+    pyinstaller_work = build_root / "pyinstaller"
+    dist = build_root / "dist"
     # Keep the internal native tool distinct from the public nesrecomp.exe.
     # Windows filenames are case-insensitive, so NESRecomp.exe would collide
     # with the PyInstaller launcher during collection.
@@ -81,7 +84,7 @@ def main() -> int:
     separator = ";" if sys.platform == "win32" else ":"
     run(
         [
-            args.python,
+            python,
             "-m",
             "PyInstaller",
             "--noconfirm",

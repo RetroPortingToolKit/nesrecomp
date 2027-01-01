@@ -3,12 +3,19 @@
 nes_configure_build() {
     local project="$1" build="$2" target="$3" jobs="$4"; shift 4
     "${PYTHON3_EXECUTABLE:-python3}" "$NES_ENGINE/tools/build_record.py" prepare --build "$build"
-    cmake -S "$project" -B "$build" "$@"
-    if [ -n "$target" ]; then
-        cmake --build "$build" --target "$target" --parallel "$jobs"
-    else
-        cmake --build "$build" --parallel "$jobs"
-    fi
+    "${PYTHON3_EXECUTABLE:-python3}" - "$NES_ENGINE" "$project" "$build" "$target" "$jobs" "$@" <<'PY'
+from pathlib import Path
+import subprocess
+import sys
+
+engine, source, build, target, jobs, *flags = sys.argv[1:]
+sys.path.insert(0, str(Path(engine) / "external/shared-cores/recomp-platform-core"))
+from recomp_build import build_command, build_environment, configure_command
+
+env = build_environment(jobs)
+subprocess.run(configure_command("cmake", source, build, flags, generator=None, env=env), env=env, check=True)
+subprocess.run(build_command("cmake", build, [target] if target else [], jobs=jobs), env=env, check=True)
+PY
 }
 
 # Packages are always the optimized release profile (cmake/NesBuildProfile.cmake).

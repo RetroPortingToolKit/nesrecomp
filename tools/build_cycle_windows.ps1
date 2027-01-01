@@ -6,7 +6,7 @@ param(
     [string]$EngineRoot,
     [string]$RecompUi,
     [string[]]$CMakeArgs = @(),
-    [int]$Jobs = 4,
+    [int]$Jobs = $(if ($env:CMAKE_BUILD_PARALLEL_LEVEL) { [int]$env:CMAKE_BUILD_PARALLEL_LEVEL } else { 4 }),
     [string]$Generator,
     # Empty: the engine default (NATIVE).
     [ValidateSet('', 'LLE', 'HLE', 'FRAME', 'NATIVE')][string]$PpuImplementation = '',
@@ -29,7 +29,7 @@ function Get-CachedValue([string]$Name) {
     if ($match.Success) { return $match.Groups[1].Value }
     return ''
 }
-. (Join-Path $EngineRoot 'external/shared-cores/recomp-platform-core/windows/Toolchain.ps1')
+. (Join-Path $EngineRoot 'external/shared-cores/recomp-platform-core/windows/Build.ps1')
 function Find-MinGW {
     $candidates = @()
     $candidates += 'C:\msys64\mingw64\bin'
@@ -97,7 +97,7 @@ if ($Jobs -lt 1) { throw 'Jobs must be positive.' }
 $query = Join-Path $build '.cmake/api/v1/query/client-nesrecomp-build-record'
 New-Item -ItemType Directory -Path $query -Force | Out-Null
 [IO.File]::WriteAllText((Join-Path $query 'codemodel-v2'), '')
-$configure = @('-S',$ProjectRoot,'-B',$build,'-G',$Generator,
+$configure = @(
     "-DNESRECOMP_ROOT=$EngineRoot","-DNESRECOMP_ROM=$Rom",
     "-DNESRECOMP_BUILD_PROFILE=$BuildProfile") + $compilerArgs
 # Never force a PPU implementation the caller did not ask for. Without a
@@ -108,5 +108,7 @@ elseif (-not ($CMakeArgs | Where-Object { $_ -match '^-DNESRECOMP_PPU_IMPL[:=]' 
 if ($RecompUi) { $configure += "-DNESRECOMP_RECOMP_UI=$RecompUi" }
 if ($Generator -like 'Visual Studio*') { $configure += @('-A','x64') }
 else { $configure += '-DCMAKE_BUILD_TYPE=Release' }
-Invoke-CycleBuild ($configure + $CMakeArgs)
-Invoke-CycleBuild @('--build',$build,'--config','Release','--parallel',"$Jobs")
+$plan = Get-RecompBuildPlan -Source $ProjectRoot -Build $build -Generator $Generator `
+    -ConfigureArgs ($configure + $CMakeArgs) -Configuration Release -Jobs $Jobs
+Invoke-CycleBuild $plan.Configure
+Invoke-CycleBuild $plan.Build

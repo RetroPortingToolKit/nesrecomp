@@ -8,6 +8,9 @@ import json
 import re
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'external/shared-cores/recomp-platform-core'))
+from recomp_build import build_command, build_environment, configure_command
+
 
 def windows_toolchain():
     finder = Path(os.environ.get('ProgramFiles(x86)', 'C:/Program Files (x86)')) / 'Microsoft Visual Studio/Installer/vswhere.exe'
@@ -40,7 +43,7 @@ def main():
                         help='quick (default): fast day-to-day build; release: full optimization')
     parser.add_argument('--build-dir', type=Path, default=Path('build'))
     parser.add_argument('--headless', action='store_true')
-    parser.add_argument('--jobs', type=int, default=2)
+    parser.add_argument('--jobs', type=int, default=os.getenv('CMAKE_BUILD_PARALLEL_LEVEL') or 2)
     parser.add_argument('--cmake', type=Path)
     parser.add_argument('--generator')
     parser.add_argument('--version', help='Release version; defaults to the project version')
@@ -59,7 +62,7 @@ def main():
     version = args.version or args.project_version
     if version != 'development' and not re.fullmatch(r'\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?', version):
         parser.error('Version must be a semantic version, such as 0.1.0')
-    configure = [str(cmake), '-S', str(root), '-B', str(build),
+    configure = [
                  f'-DNESRECOMP_ROM={args.rom.resolve()}',
                  f'-DNESRECOMP_GAME_VERSION:STRING={version}',
                  f'-DNESRECOMP_RECOMP_UI:STRING={args.recomp_ui or root / "recomp-ui"}',
@@ -103,9 +106,10 @@ def main():
         configure += ['-UNESRECOMP_PPU_IMPL']
     configure += args.cmake_arg
     flags = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
-    for command in (configure, [str(cmake), '--build', str(build), '--config',
-                               'Release', '--parallel', str(args.jobs)]):
-        with subprocess.Popen(command, cwd=root, creationflags=flags,
+    env = build_environment(args.jobs)
+    for command in (configure_command(cmake, root, build, configure, generator=None, env=env),
+                    build_command(cmake, build, config='Release', jobs=args.jobs)):
+        with subprocess.Popen(command, cwd=root, creationflags=flags, env=env,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               text=True, errors='replace') as process:
             for line in process.stdout:
