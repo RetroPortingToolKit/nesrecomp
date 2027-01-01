@@ -214,6 +214,23 @@ def overlay_image(image, patch):
     raise ValueError('IPS has no complete EOF marker')
 
 
+def base_images(image):
+    """This cartridge as the files a pack may name by SHA-1, clean headers first.
+
+    The header is no part of the cartridge: the same order and forms as
+    hd_base_headers in runner/src/mod_runtime.cpp.
+    """
+    nes2 = image[7] & 12 == 8
+    if not image[6] & 4 and not image[7] & 4 and not (nes2 and (image[8] & 15 or image[9])):
+        head = image[:4] + image[4:6]
+        for flags in (image[6], image[6] ^ 2):
+            yield head + bytes([flags, image[7] & 240]) + bytes(8) + image[16:]
+    elif image[7] & 4 and not image[6] & 4:
+        for flags in (image[6], image[6] ^ 2):
+            yield image[:6] + bytes([flags]) + bytes(9) + image[16:]
+    yield image
+
+
 def package(args, folder, source_notices):
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]*', args.id):
         raise ValueError('Invalid package id')
@@ -234,10 +251,11 @@ def package(args, folder, source_notices):
             if original_sha1 in revisions:
                 raise ValueError('Two IPS patches name the same original image')
             revisions[original_sha1] = relative(name.strip())
-        patch_path = revisions.get(hashlib.sha1(image).hexdigest())
+        base, patch_path = next(((form, revisions[digest]) for form in base_images(image)
+                                 if (digest := hashlib.sha1(form).hexdigest()) in revisions), (None, None))
         if patch_path is None:
             raise ValueError('The pack requires a different original ROM revision')
-        patched = overlay_image(image, (folder / patch_path).read_bytes())
+        patched = overlay_image(base, (folder / patch_path).read_bytes())
         patch_fields = (f'patch = {quoted("pack/" + patch_path.as_posix())}\n'
                         f'patched_rom_crc32 = "{zlib.crc32(patched[16:]):08x}"\n')
     manifest = f'''format_version = 1

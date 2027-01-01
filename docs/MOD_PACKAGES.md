@@ -36,7 +36,11 @@ At Play, the runtime checks any `<supportedRom>` declaration against the
 selected original ROM. Pack identity includes all imported assets. Cycle saves
 verify that identity and the running game keeps its selected pack until restart.
 Downloads may declare an IPS patch for each original revision; the one naming
-the selected ROM's SHA-1 applies. Its original-image identity, records and
+the selected ROM's SHA-1 applies. Packs name whole files, and equivalent
+headers are common, so the runtime compares the SHA-1 of the selected cartridge
+under its usual headers (clean iNES, NES 2.0, the file's own) and patches the
+one the pack names: the result never depends on the player's header. The
+original image's identity, the records and
 expected result are validated in owned memory before any loaded cartridge
 bytes change. A patch that keeps the cartridge's size and header is an overlay:
 the game's own program runs with its bytes changed under a guard. A conflicting earlier cartridge write rejects

@@ -110,6 +110,21 @@ class ImportTests(unittest.TestCase):
         self.assertFalse((self.root / 'wrong-original.nesmod').exists())
         self.assertEqual(self.rom.read_bytes(), self.image)
 
+    def test_patch_base_is_the_cartridge_not_its_header(self):
+        patch = b'PATCH'+bytes([0,0,16,0,1,0xA9])+b'EOF'
+        files = dict(self.files, **{'fix.ips':patch})
+        files['hires.txt'] += f'<patch>fix.ips,{hashlib.sha1(self.image).hexdigest()}\n'.encode()
+        source=self.root/'header.zip';source.write_bytes(zip_bytes(files))
+        original=self.image
+        for index,tail in enumerate((b'\x08\0\0\x07\x07\0\0\0\x01',b'DiskDude!')):
+            self.image=original[:7]+tail+original[16:];self.rom.write_bytes(self.image)
+            manifest,_=self.convert(source,f'header-{index}.nesmod')
+            self.assertEqual(manifest['hd_pack'][0]['patch'],'pack/fix.ips')
+        self.rom.write_bytes(original[:6]+bytes([original[6]^1])+original[7:])
+        with self.assertRaisesRegex(ValueError,'different original ROM revision'):
+            self.convert(source,'wiring.nesmod')
+        self.image=original;self.rom.write_bytes(original)
+
     def test_multiple_packs_are_ambiguous(self):
         source=self.root/'options.zip'
         source.write_bytes(zip_bytes({'option-one.zip':zip_bytes(self.files),'option-two.zip':zip_bytes(self.files)}))

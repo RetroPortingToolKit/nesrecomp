@@ -1,5 +1,7 @@
 #include "mod_runtime.h"
 #include "crc32.h"
+#include "../../common/nes_cart.h"
+#include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -93,7 +95,16 @@ int main(int argc, char** argv) {
             check(!std::memcmp(pack->patched_image+16, original.data()+16, original.size()-16) &&
                   pack->patched_image[5] == 1 && pack->patched_image[original.size()] == 0x5a &&
                   pack->patched_image[pack->image_size-1] == 0x5a, "resized cartridge has the wrong bytes");
-        } else check(mode == "preloaded" || !pack->patched_image, "unexpected cartridge replacement");
+        } else check(mode == "preloaded" || mode == "real" || !pack->patched_image, "unexpected cartridge replacement");
+        if (pack->patched_image) {
+            NesCartInfo cart;
+            check(nes_cart_image(pack->patched_image, pack->image_size, &cart) && nes_cart_variant_supported(&cart),
+                  "the pack's patched cartridge is not supported");
+            std::printf("cartridge=");
+            for (int i = 0; i < 16; ++i) std::printf("%02x", pack->patched_image[i]);
+            std::printf(" %08x\n", crc32_compute(pack->patched_image+16, pack->image_size-16));
+            std::fflush(stdout);
+        }
         check(mode != "bad-base", "unsupported original revision accepted");
         const auto cache = fs::path(pack->directory).parent_path();
         check(fs::is_directory(cache/"notices"), "creator notices not retained");

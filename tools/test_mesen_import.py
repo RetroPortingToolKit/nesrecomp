@@ -121,7 +121,8 @@ require_patch={str(require_patch).lower()}
     several={'Open/pack.zip':zip_bytes(pictured),'Alternates/other.zip':zip_bytes(alternate),
              'Rules/hires.txt':pictured['hires.txt']+b'# rules only\n'}
     path=out/'several.zip';path.write_bytes(stored(several))
-    run('several-unnamed',path,'reject')
+    output,_=run('several-unnamed',path,'reject')
+    assert 'several HD packs' in output and 'Open/pack.zip' in output and 'Alternates/other.zip' in output,output
     named=recipe('named','arbitrary-game',image,rules=hashlib.sha1(pictured['hires.txt']).hexdigest())
     _,catalog=run('several-named',path,support=named)
     imported=next((catalog/'imports').glob('*/pack'))
@@ -150,16 +151,29 @@ require_patch={str(require_patch).lower()}
     path=out/'deep.zip';nested=direct.read_bytes()
     for _ in range(3):nested=zip_bytes({'next.zip':nested})
     path.write_bytes(nested);run('depth-limit',path,'reject')
+    # The cartridge is its data and board, not its header: NES 2.0 and leftovers
+    # of an old dumping tool give the pack's base; other wiring does not.
     other=out/'other-original.nes'
-    other.write_bytes(b'NES\x1a'+bytes([1,0,0,0,1])+bytes(7)+bytes(16384))
+    forms={'nes2':b'\0\x08\0\0\0\x07\0\0\x01','leftovers':b'\0DiskDude!','battery':b'\x02'+bytes(9),'ram':b'\0\0\x01'+bytes(7)}
+    for form,tail in forms.items():
+        other.write_bytes(b'NES\x1a'+bytes([1,0])+tail.ljust(10,b'\0')+bytes(16384))
+        run('base-'+form,direct,rom=other)
+        run('overlay-'+form,legacy,'patch',rom=other)
+        cartridges={}
+        for name,path in (('own',rom),('other',other)):
+            output,_=run(f'cartridge-{form}-{name}',out/'larger-cartridge.zip','cartridge',rom=path)
+            cartridges[name]=next(l for l in output.splitlines() if l.startswith('cartridge='))
+        assert cartridges['own']==cartridges['other'],('the patched cartridge depends on the header',form,cartridges)
+    other.write_bytes(b'NES\x1a'+bytes([1,0,1])+bytes(9)+bytes(16384))
     run('base-sha-refusal',direct,'bad-base',rom=other)
+    run('patch-base-refusal',legacy,'bad-base',rom=other)
     assert rom.read_bytes()==image
     for index,(pack,image,game) in enumerate(args.real):
         pack,image=Path(pack),Path(image)
         source_hash=hashlib.sha256(pack.read_bytes()).hexdigest()
         actual_rom=image.read_bytes()
         support=recipe(f'real{index}',game,actual_rom)
-        run(f'real-{index}-{game}',pack,support=support,rom=image,game=game)
+        run(f'real-{index}-{game}',pack,'real',support=support,rom=image,game=game)
         assert hashlib.sha256(pack.read_bytes()).hexdigest()==source_hash
         assert image.read_bytes()==actual_rom
     (out/'results.json').write_text(json.dumps(results,indent=2))
