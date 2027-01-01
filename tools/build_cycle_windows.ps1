@@ -32,11 +32,10 @@ function Get-CachedValue([string]$Name) {
 . (Join-Path $EngineRoot 'external/shared-cores/recomp-platform-core/windows/Toolchain.ps1')
 function Find-MinGW {
     $candidates = @()
-    if ($env:NESRECOMP_MINGW_BIN) { $candidates += $env:NESRECOMP_MINGW_BIN }
     $candidates += 'C:\msys64\mingw64\bin'
     $gcc = Get-Command gcc.exe -ErrorAction SilentlyContinue
     if ($gcc) { $candidates += Split-Path -Parent $gcc.Source }
-    return Find-RecompMinGW -Candidates $candidates
+    return Find-RecompMinGW -BinDir $env:NESRECOMP_MINGW_BIN -Candidates $candidates
 }
 $cachedGenerator = Get-CachedValue 'CMAKE_GENERATOR'
 $cachedToolchain = ''
@@ -57,7 +56,7 @@ if ($Toolchain -eq 'MinGW') {
     # The compiler, its runtime DLLs and the build tools for this process and its children.
     $env:PATH = "$mingw;$env:PATH"
     if (-not $Generator) { $Generator = 'Ninja' }
-    $compilerArgs = @(Get-RecompCompilerArgs -BinDir $mingw)
+    $compilerArgs = @(Get-RecompCompilerArgs -BinDir $mingw -Build $build)
 }
 # The CMake that configured an existing tree keeps building it.
 $cmake = Get-CachedValue 'CMAKE_COMMAND'

@@ -114,32 +114,18 @@ exec "\$DIR/$CMAKE_TARGET" "\$@"
 EOF
 chmod +x "$APPDIR/Contents/MacOS/$APP_NAME"
 
-cat > "$APPDIR/Contents/Info.plist" <<EOF
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-  <key>CFBundleName</key><string>$APP_NAME</string>
-  <key>CFBundleDisplayName</key><string>$APP_NAME</string>
-  <key>CFBundleIdentifier</key><string>$BUNDLE_ID</string>
-  <key>CFBundleExecutable</key><string>$APP_NAME</string>
-  <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleVersion</key><string>0.1.0</string>
-  <key>CFBundleShortVersionString</key><string>0.1.0</string>
-  <key>LSMinimumSystemVersion</key><string>11.0</string>
-  <key>NSHighResolutionCapable</key><true/>
-</dict></plist>
-EOF
+PACKAGE_APP="$NES_ENGINE/external/shared-cores/recomp-platform-core/macos/package_app.py"
+python3 "$PACKAGE_APP" --write-plist --app "$APPDIR" --name "$APP_NAME" \
+    --identifier "$BUNDLE_ID" --executable "$APP_NAME" --version 0.1.0
 
 # Copy + relink the SDL2 dylib (and any other non-system deps) into the bundle.
 if command -v dylibbundler >/dev/null 2>&1; then
-  dylibbundler -od -b -x "$APPDIR/Contents/MacOS/$CMAKE_TARGET" \
-      -d "$APPDIR/Contents/Frameworks" -p @executable_path/../Frameworks
+  python3 "$PACKAGE_APP" --relocate --app "$APPDIR" --binary "$APPDIR/Contents/MacOS/$CMAKE_TARGET"
 else
   echo "      WARNING: dylibbundler not found â€” .app will need a system SDL2."
 fi
 # Ad-hoc codesign so Gatekeeper lets it run locally (no Developer ID required).
 python3 "$NES_ENGINE/tools/release_support.py" --stage "$APPDIR/Contents/MacOS" --build "$BUILD" --project "$REPO" --build-record "$CMAKE_TARGET"
-PACKAGE_APP="$NES_ENGINE/external/shared-cores/recomp-platform-core/macos/package_app.py"
 if [ "$DO_DMG" = "1" ]; then
   echo "[4/4] package .dmg"
   DMG="$OUT/$APP_NAME-macos-$ARCH.dmg"
