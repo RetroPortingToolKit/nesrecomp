@@ -340,6 +340,12 @@ int main(int argc, char **argv)
     CHECK(seen_game.assist_binding_count == (actions < RECOMP_LAUNCHER_MAX_ASSIST_BINDINGS ? actions : RECOMP_LAUNCHER_MAX_ASSIST_BINDINGS));
     CHECK(strcmp(seen_game.assist_binding_labels[0], cyc_shortcut_label(CYC_SC_DISK)));
     CHECK(seen_game.num_rom_patterns == 0);
+    /* The host hands the disk BIOS lookup over for a cartridge too. The launcher
+     * must still remember the cartridge's ROM itself (rom.cfg). */
+    const CycFdsBiosLookup no_disk = { NULL };
+    CHECK(cyc_ui_launcher(&s, cfg, NULL, &rom, false, &no_disk, NULL) == 1);
+    CHECK(!seen_game.host_persists_paths && !seen_game.has_bios);
+    CHECK(seen_game.rom_cache_path && strstr(seen_game.rom_cache_path, "rom.cfg"));
 #ifdef NESRECOMP_CYCLE_HDPACK
     CHECK(seen_game.hdpack_supported == 1);
 #else
