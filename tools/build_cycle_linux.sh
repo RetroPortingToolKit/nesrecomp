@@ -2,11 +2,7 @@
 # Shared NES Linux build/package implementation; source from a title wrapper.
 set -euo pipefail
 source "$NES_ENGINE/tools/platform_common.sh"
-# Pin released artifacts so their download URLs and checksums remain paired.
-LINUXDEPLOY_URL=https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage
-LINUXDEPLOY_SHA=c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d
-APPIMAGETOOL_URL=https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
-APPIMAGETOOL_SHA=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+APPIMAGE_TOOL="$NES_ENGINE/external/shared-cores/recomp-platform-core/linux/appimage.py"
 
 CONFIG="prod"
 DO_REGEN=0
@@ -123,13 +119,6 @@ nes_require_release_profile "$BUILD"
 
 echo "[3/4] package AppImage"
 TOOLS_DIR="$BUILD/appimage-tools"
-mkdir -p "$TOOLS_DIR"
-LINUXDEPLOY_BIN="$TOOLS_DIR/linuxdeploy-x86_64.AppImage"
-APPIMAGETOOL_BIN="$TOOLS_DIR/appimagetool-x86_64.AppImage"
-nes_fetch_checked_tool "$LINUXDEPLOY_URL" "$LINUXDEPLOY_SHA" "$LINUXDEPLOY_BIN"
-nes_fetch_checked_tool "$APPIMAGETOOL_URL" "$APPIMAGETOOL_SHA" "$APPIMAGETOOL_BIN"
-LINUXDEPLOY="$LINUXDEPLOY_BIN --appimage-extract-and-run"
-APPIMAGETOOL="$APPIMAGETOOL_BIN --appimage-extract-and-run"
 mkdir -p "$OUT"
 EXE="$(basename "$BIN")"
 SLUG="$(echo "$APP_NAME" | tr '[:upper:] ' '[:lower:]-' | tr -cd 'a-z0-9-')"
@@ -162,7 +151,7 @@ Categories=Game;
 Terminal=false
 EOF
 
-$LINUXDEPLOY --appdir "$APPDIR" --executable "$BIN" \
+python3 "$APPIMAGE_TOOL" --cache "$TOOLS_DIR" deploy --appdir "$APPDIR" --executable "$BIN" \
     --desktop-file "$WORK/$SLUG.desktop" --icon-file "$WORK/$SLUG.png"
 
 BUILT_DIR="$(dirname "$BIN")"
@@ -232,7 +221,7 @@ if declare -F nes_platform_verify >/dev/null; then nes_platform_verify "$APPDIR"
 python3 "$NES_ENGINE/tools/release_support.py" --stage "$APPDIR/usr/bin" --build "$BUILD" --project "$REPO" --build-record "$CMAKE_TARGET"
 rm -f "$APP"
 # Keep compression under the same parallelism limit as the build, including WSL.
-ARCH=x86_64 $APPIMAGETOOL --mksquashfs-opt -processors --mksquashfs-opt "$JOBS" "$APPDIR" "$APP"
+python3 "$APPIMAGE_TOOL" --cache "$TOOLS_DIR" pack --processors "$JOBS" "$APPDIR" "$APP"
 chmod +x "$APP"
 echo "      BUILT: $APP ($(du -h "$APP" | cut -f1))"
 

@@ -29,17 +29,14 @@ function Get-CachedValue([string]$Name) {
     if ($match.Success) { return $match.Groups[1].Value }
     return ''
 }
+. (Join-Path $EngineRoot 'external/shared-cores/recomp-platform-core/windows/Toolchain.ps1')
 function Find-MinGW {
     $candidates = @()
     if ($env:NESRECOMP_MINGW_BIN) { $candidates += $env:NESRECOMP_MINGW_BIN }
     $candidates += 'C:\msys64\mingw64\bin'
     $gcc = Get-Command gcc.exe -ErrorAction SilentlyContinue
     if ($gcc) { $candidates += Split-Path -Parent $gcc.Source }
-    foreach ($candidate in $candidates) {
-        $missing = @('gcc.exe','g++.exe','ninja.exe' | Where-Object { -not (Test-Path -LiteralPath (Join-Path $candidate $_)) })
-        if ($missing.Count -eq 0) { return $candidate }
-    }
-    return ''
+    return Find-RecompMinGW -Candidates $candidates
 }
 $cachedGenerator = Get-CachedValue 'CMAKE_GENERATOR'
 $cachedToolchain = ''
@@ -60,9 +57,7 @@ if ($Toolchain -eq 'MinGW') {
     # The compiler, its runtime DLLs and the build tools for this process and its children.
     $env:PATH = "$mingw;$env:PATH"
     if (-not $Generator) { $Generator = 'Ninja' }
-    $compilerArgs = @("-DCMAKE_C_COMPILER=$((Join-Path $mingw 'gcc.exe') -replace '\\','/')",
-                      "-DCMAKE_CXX_COMPILER=$((Join-Path $mingw 'g++.exe') -replace '\\','/')",
-                      "-DCMAKE_MAKE_PROGRAM=$((Join-Path $mingw 'ninja.exe') -replace '\\','/')")
+    $compilerArgs = @(Get-RecompCompilerArgs -BinDir $mingw)
 }
 # The CMake that configured an existing tree keeps building it.
 $cmake = Get-CachedValue 'CMAKE_COMMAND'
