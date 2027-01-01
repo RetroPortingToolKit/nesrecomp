@@ -98,20 +98,8 @@ $stage = Join-Path $out ('stage-cycle-'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $stage | Out-Null
 try {
     $compiler = Cache-Path 'CMAKE_CXX_COMPILER' (Cache-Path 'CMAKE_C_COMPILER' '')
-    $compilerBin = if ($compiler) { Split-Path -Parent $compiler } else { '' }
-    $gnuRuntimes = @('libgcc_s_seh-1.dll','libstdc++-6.dll','libwinpthread-1.dll')
-    $gnu = $compilerBin -and (Test-Path -LiteralPath (Join-Path $compilerBin 'libstdc++-6.dll'))
-    foreach ($file in "$Target.exe",'SDL2.dll','msvcp140.dll','vcruntime140.dll','vcruntime140_1.dll',
-                     'msvcp140_1.dll','msvcp140_2.dll','concrt140.dll','vccorlib140.dll',
-                     'msvcp140_atomic_wait.dll','msvcp140_codecvt_ids.dll',
-                     'libgcc_s_seh-1.dll','libstdc++-6.dll','libwinpthread-1.dll') {
-        $source = Join-Path $bin $file
-        if ($gnu -and $file -in $gnuRuntimes -and -not (Test-Path -LiteralPath $source)) {
-            $source = Join-Path $compilerBin $file
-            if (-not (Test-Path -LiteralPath $source)) { throw "Missing GNU runtime dependency: $file" }
-        }
-        if (Test-Path -LiteralPath $source) { Copy-Item -LiteralPath $source -Destination $stage }
-    }
+    . (Join-Path $EngineRoot 'external/shared-cores/recomp-platform-core/windows/StageCompilerRuntime.ps1')
+    Copy-RecompCompilerRuntime -Bin $bin -Stage $stage -Compiler $compiler -Files @("$Target.exe", 'SDL2.dll')
     Copy-Item -LiteralPath (Join-Path $bin 'assets') -Destination (Join-Path $stage 'assets') -Recurse
     if ($startupDiagnostics) {
         # The player's guide and the loader-failure helper, for this program.
