@@ -139,21 +139,15 @@ else
 fi
 # Ad-hoc codesign so Gatekeeper lets it run locally (no Developer ID required).
 python3 "$NES_ENGINE/tools/release_support.py" --stage "$APPDIR/Contents/MacOS" --build "$BUILD" --project "$REPO" --build-record "$CMAKE_TARGET"
-codesign --force --deep --sign - "$APPDIR" 2>/dev/null || \
-  echo "      (codesign skipped â€” run 'xattr -dr com.apple.quarantine' if Gatekeeper blocks it)"
-echo "      BUILT: $APPDIR"
-
+PACKAGE_APP="$NES_ENGINE/external/shared-cores/recomp-platform-core/macos/package_app.py"
 if [ "$DO_DMG" = "1" ]; then
   echo "[4/4] package .dmg"
   DMG="$OUT/$APP_NAME-macos-$ARCH.dmg"
   rm -f "$DMG"
-  if command -v create-dmg >/dev/null 2>&1; then
-    create-dmg --volname "$APP_NAME" --app-drop-link 420 180 "$DMG" "$APPDIR" || \
-      hdiutil create -volname "$APP_NAME" -srcfolder "$APPDIR" -ov -format UDZO "$DMG"
-  else
-    hdiutil create -volname "$APP_NAME" -srcfolder "$APPDIR" -ov -format UDZO "$DMG"
-  fi
+  python3 "$PACKAGE_APP" --sign-existing --app "$APPDIR" --dmg "$DMG"
   echo "      BUILT: $DMG"
 else
+  python3 "$PACKAGE_APP" --sign-existing --app "$APPDIR"
   echo "[4/4] (--no-dmg) skipped"
 fi
+echo "      BUILT: $APPDIR"
