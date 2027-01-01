@@ -3,11 +3,14 @@
 import argparse
 import hashlib
 import json
+import sys
 from pathlib import Path
 import re
 import subprocess
-import tomllib
 import zlib
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "external/shared-cores/recomp-platform-core"))
+from recomp_project import read_manifest
 
 # The one RAM Adapter BIOS with a recorded identity (common/nes_fds.h).
 FDS_BIOS = {'size': 8192, 'crc32': 0x5E607DCF}
@@ -25,7 +28,7 @@ def check_fds_bios(bios):
     identity, used = dict(FDS_BIOS), [bios]
     toml = bios.with_suffix('.toml')
     if toml.exists():
-        program = tomllib.loads(toml.read_text(encoding='utf-8')).get('program', {})
+        program = read_manifest(toml, format='toml').get('program', {})
         identity = {'size': int(program.get('size', FDS_BIOS['size'])),
                     'crc32': int(str(program.get('crc32', FDS_BIOS['crc32'])), 0)}
         if 'sha1' in program:
@@ -166,7 +169,7 @@ def main():
     config = {}
     if game:
         dependencies.append(game)
-        config = tomllib.loads(game.read_text(encoding='utf-8'))
+        config = read_manifest(game, format='toml')
         configured_seed = config.get('game', {}).get('cycle_seed_file')
         if seeds is None and configured_seed:
             seeds = (game.parent / configured_seed).resolve()
