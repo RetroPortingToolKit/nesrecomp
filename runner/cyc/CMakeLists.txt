@@ -97,6 +97,29 @@ target_include_directories(cyc_hdpack_image_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../src ${CMAKE_CURRENT_SOURCE_DIR}/../include)
 add_test(NAME cyc_hdpack_image COMMAND cyc_hdpack_image_test)
 
+# The package manifests a title gets next to its program: the same bytes on every
+# system, also with a title's options file that was checked out with CRLF.
+add_executable(cyc_manifest_stage EXCLUDE_FROM_ALL cart_header_test.c)
+set_target_properties(cyc_manifest_stage PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/manifest_stage/$<CONFIG>)
+file(CONFIGURE OUTPUT manifest_options.toml NEWLINE_STYLE DOS CONTENT [=[
+[[option]]
+feature = "widescreen"
+id = "test"
+label = "One; two"
+type = "bool"
+]=])
+nesrecomp_cyc_stage_replay_package(cyc_manifest_stage test "00000001;00000002")
+nesrecomp_cyc_stage_widescreen_package(cyc_manifest_stage test 00000001
+    ${CMAKE_CURRENT_BINARY_DIR}/manifest_options.toml)
+nesrecomp_cyc_stage_chat_package(cyc_manifest_stage test 00000001)
+foreach(feature interpolation slowdown)
+    nesrecomp_cyc_stage_feature_package(cyc_manifest_stage test 00000001 ${feature})
+endforeach()
+add_test(NAME cyc_staged_manifests COMMAND ${Python3_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../tools/cyc/test_staged_manifests.py
+    $<TARGET_FILE_DIR:cyc_manifest_stage>/mods/packages)
+
 # Every cartridge board source; each test that links the boards uses this list.
 set(CYC_TEST_BOARD_SOURCES hw_mapper.c vendor/emu2413/emu2413.c ${NESRECOMP_DISK_SOURCES})
 if(NOT NESRECOMP_DISK_SOURCES)
