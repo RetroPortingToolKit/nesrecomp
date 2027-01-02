@@ -211,6 +211,9 @@ $GameNotes
     }
     if ($StageHook) { & $StageHook $stage $bin }
     if ($ValidateStage) { & $ValidateStage $stage @($licenses.Keys) }
+    # Every DLL the staged programs import must be in the package or part of Windows.
+    . (Join-Path $EngineRoot 'external/shared-cores/recomp-platform-core/windows/RuntimeDllClosure.ps1')
+    Assert-RuntimeDllClosure -StageDir $stage | Out-Null
 
     # Engine-owned metadata follows the title's strict payload allowlist. Read
     # the compiled tree's saved facts, never the packaging tool checkout HEAD.

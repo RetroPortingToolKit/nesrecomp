@@ -14,7 +14,7 @@ were removed with that backend.
 | `hd_audio/` | HD-pack audio decoding (`runner/src/hdpack_audio.c`) |
 | `mod_runtime/` | Mod package runtime: external ROM gate, feature constraints and dependencies, HD packs, Mesen import |
 | `ppu_hle/` | HLE PPU kernel and its contract with the reference dot machine |
-| `tools/` | Shared engine tools (`verify_usa_rom.py`, `migrate_hints.py`, ...) |
+| `tools/` | Shared engine tools (`verify_usa_rom.py`, `migrate_hints.py`, ...); release packages hold every library they load |
 | `test_recomp_json.py` | `tools/write_recomp_json.py` |
 
 Each native directory is a standalone CMake project:
