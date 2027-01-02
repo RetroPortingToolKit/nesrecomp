@@ -362,6 +362,14 @@ elseif(NESRECOMP_MOD_AUTHOR STREQUAL "" OR NESRECOMP_MOD_AUTHOR MATCHES "[\"\\\\
     message(FATAL_ERROR "NESRECOMP_MOD_AUTHOR must be a plain author name")
 endif()
 
+# One generated package manifest next to the executable. Online play compares the
+# bytes of every package (mod_runtime.cpp, content_digest), so they are the same
+# whatever system builds the game.
+function(_nesrecomp_cyc_stage_manifest target package manifest)
+    file(GENERATE OUTPUT "$<TARGET_FILE_DIR:${target}>/mods/packages/${package}/1.0.0/manifest.toml"
+        CONTENT "${manifest}" NEWLINE_STYLE UNIX)
+endfunction()
+
 # The framework's replay-capture package (cyc_replay.h): the Mods feature "Replay
 # capture" (group Developer), ON by default - the one deliberate exception to
 # docs/MOD_PACKAGES.md "built-in features default to disabled". It targets one
@@ -376,9 +384,7 @@ function(nesrecomp_cyc_stage_replay_package target game_id rom_crc32)
         string(TOLOWER "${crc}" crc)
         string(APPEND targets "[[target]]\ngame_id = \"${game_id}\"\nrom_crc32 = \"${crc}\"\n\n")
     endforeach()
-    file(GENERATE
-        OUTPUT "$<TARGET_FILE_DIR:${target}>/mods/packages/nesrecomp.developer.replay/1.0.0/manifest.toml"
-        CONTENT "format_version = 1
+    _nesrecomp_cyc_stage_manifest(${target} nesrecomp.developer.replay "format_version = 1
 id = \"nesrecomp.developer.replay\"
 version = \"1.0.0\"
 name = \"Replay Capture\"
@@ -415,7 +421,7 @@ function(nesrecomp_cyc_stage_feature_package target game_id rom_crc32 feature)
     string(REPLACE "@MOD_AUTHOR@" "${NESRECOMP_MOD_AUTHOR}" manifest "${manifest}")
     string(REPLACE "@TARGETS@" "${targets}" manifest "${manifest}")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${NESRECOMP_CYC_DIR}/${feature}_manifest.toml.in")
-    file(GENERATE OUTPUT "$<TARGET_FILE_DIR:${target}>/mods/packages/nesrecomp.${feature}/1.0.0/manifest.toml" CONTENT "${manifest}")
+    _nesrecomp_cyc_stage_manifest(${target} nesrecomp.${feature} "${manifest}")
 endfunction()
 
 # The engine's Widescreen mod accepts additional [[option]] blocks for
@@ -432,9 +438,7 @@ function(nesrecomp_cyc_stage_widescreen_package target game_id rom_crc32 options
         file(READ "${options_file}" extra)
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${options_file}")
     endif()
-    file(GENERATE
-        OUTPUT "$<TARGET_FILE_DIR:${target}>/mods/packages/nesrecomp.widescreen/1.0.0/manifest.toml"
-        CONTENT "format_version = 1
+    _nesrecomp_cyc_stage_manifest(${target} nesrecomp.widescreen "format_version = 1
 id = \"nesrecomp.widescreen\"
 version = \"1.0.0\"
 name = \"Widescreen\"
@@ -487,9 +491,7 @@ function(nesrecomp_cyc_stage_chat_package target game_id rom_crc32)
         string(TOLOWER "${crc}" crc)
         string(APPEND targets "[[target]]\ngame_id = \"${game_id}\"\nrom_crc32 = \"${crc}\"\n\n")
     endforeach()
-    file(GENERATE
-        OUTPUT "$<TARGET_FILE_DIR:${target}>/mods/packages/nesrecomp.twitch-chat/1.0.0/manifest.toml"
-        CONTENT "format_version = 1
+    _nesrecomp_cyc_stage_manifest(${target} nesrecomp.twitch-chat "format_version = 1
 id = \"nesrecomp.twitch-chat\"
 version = \"1.0.0\"
 name = \"Twitch Chat\"
