@@ -69,9 +69,35 @@ static void native_identity_checks(void)
     CHECK(!nes_cart_identity_compatible(&old, nes_cart_identity(&ntsc)));
 }
 
+/* Leftovers in the unused bytes are no board data: same cartridge, same identity. */
+static void leftover_header_checks(void)
+{
+    uint8_t clean[16] = {'N','E','S',26,8,0,0x10}, dirty[16];
+    const char *const names[] = {"DiskDude!", "demiforce", "NI1.3"};
+    NesCartInfo a, b;
+    for (unsigned mapper = 0; mapper < 16; ++mapper) {
+        clean[6] = (uint8_t)(mapper << 4 | 1);
+        CHECK(nes_cart_header(clean, 16, &a));
+        for (unsigned n = 0; n < 3; ++n) {
+            memcpy(dirty, clean, 16);
+            memcpy(dirty + 7, names[n], strlen(names[n]));
+            CHECK(nes_cart_header(dirty, 16, &b));
+            CHECK(nes_cart_identity(&a) == nes_cart_identity(&b));
+            CHECK(dirty[7] == names[n][0]);
+        }
+        /* Other wiring stays another cartridge. */
+        memcpy(dirty, clean, 16); memcpy(dirty + 7, names[0], 9); dirty[6] ^= 1;
+        CHECK(nes_cart_header(dirty, 16, &b));
+        CHECK(nes_cart_identity(&a) != nes_cart_identity(&b));
+    }
+    clean[6] = 0x40; clean[7] = 0x40;                       /* a clean high nibble counts */
+    CHECK(nes_cart_header(clean, 16, &a)); CHECK(a.mapper == 68);
+}
+
 int main(void)
 {
     native_identity_checks();
+    leftover_header_checks();
     {
         /* Database facts resolve omitted iNES UxROM/MMC3 board details;
          * explicit NES 2.0 metadata and unknown payloads remain strict. */

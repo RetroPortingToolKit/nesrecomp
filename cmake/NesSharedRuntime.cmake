@@ -2,6 +2,12 @@
 include_guard(GLOBAL)
 set(NESRECOMP_SHARED_CORE_ROOT "${CMAKE_CURRENT_LIST_DIR}/../external/shared-cores" CACHE PATH
     "Pinned shared runtime provider source root")
+# Published builds carry one static zlib (recomp_persistence_zlib) for every
+# user: the persistence core, nes_pack_io and nes_replay_archive. AUTO would
+# link the build host's shared zlib (MSYS2: zlib1.dll), which players lack.
+if(NESRECOMP_BUILD_PROFILE STREQUAL "release" AND NOT RECOMP_PERSISTENCE_ZLIB STREQUAL "SYSTEM")
+    set(RECOMP_PERSISTENCE_ZLIB BUNDLED CACHE STRING "zlib provider: AUTO, SYSTEM or BUNDLED" FORCE)
+endif()
 set(_nes_saved_testing "${BUILD_TESTING}")
 set(_nes_saved_input_tests "${RECOMP_INPUT_BUILD_TESTS}")
 set(_nes_saved_audio_tests "${RECOMP_AUDIO_BUILD_TESTS}")

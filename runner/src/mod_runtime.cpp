@@ -3,6 +3,7 @@
 #include <recomp_mod/sha256.h>
 
 #include "crc32.h"
+#include "../../common/nes_cart.h"
 #include "nes_zip.hpp"
 
 #include <algorithm>
@@ -1711,6 +1712,65 @@ bool hd_asset_path(const Package& package, const std::string& relative,
     return package_file_path(package, relative, out, error, "HD pack asset");
 }
 
+/* A Mesen pack names the originals it accepts by the SHA-1 of the whole file,
+ * but the iNES header is no part of the cartridge, and equivalent ones are
+ * common (a clean one, NES 2.0, leftovers in the unused bytes). The catalog has
+ * already checked the cartridge data itself. Find the file the pack means by
+ * putting the usual headers of this cartridge in front of the player's data,
+ * and make that file the base for the pack's IPS. So every player gets the same
+ * patched cartridge, never one with parts of another header left in it. A
+ * header for other wiring is none of these. Clean headers come first: NES 2.0
+ * fields a patch does not know about would describe the cartridge before it. */
+std::vector<std::vector<uint8_t>> hd_base_headers(const std::vector<uint8_t>& image) {
+    std::vector<std::vector<uint8_t>> out;
+    NesCartInfo cart;
+    if (!nes_cart_image(image.data(), image.size(), &cart)) return out;
+    auto add = [&](std::vector<uint8_t> header) {
+        header.resize(16);
+        if (std::find(out.begin(), out.end(), header) == out.end()) out.push_back(std::move(header));
+    };
+    if (!cart.trainer && !cart.console && cart.mapper < 256 &&
+        !(cart.prg_size % 16384) && cart.prg_size / 16384 < 256 &&
+        !(cart.chr_size % 8192) && cart.chr_size / 8192 < 256) {
+        const uint8_t prg = (uint8_t)(cart.prg_size / 16384), chr = (uint8_t)(cart.chr_size / 8192);
+        const uint8_t wiring = (uint8_t)((cart.mapper & 15) << 4 | (cart.four_screen ? 8 : 0) | (cart.vertical ? 1 : 0));
+        const uint8_t high = (uint8_t)(cart.mapper & 240), battery = cart.battery ? 2 : 0;
+        const auto shift = [](uint32_t size) { uint8_t n = 0; while (size > 64) { size >>= 1; ++n; } return n; };
+        const uint8_t ram = (uint8_t)(shift(cart.prg_nvram) << 4 | shift(cart.prg_ram));
+        const uint8_t chr_ram = (uint8_t)(shift(cart.chr_nvram) << 4 | shift(cart.chr_ram));
+        for (const uint8_t flag : {battery, (uint8_t)(battery ^ 2)})
+            add({'N', 'E', 'S', 0x1a, prg, chr, (uint8_t)(wiring | flag), high});
+        for (const uint8_t device : {(uint8_t)1, (uint8_t)0})
+            add({'N', 'E', 'S', 0x1a, prg, chr, (uint8_t)(wiring | battery), (uint8_t)(high | 8),
+                 (uint8_t)(cart.submapper << 4), 0, ram, chr_ram, cart.timing, 0, 0, device});
+    }
+    add(std::vector<uint8_t>(image.begin(), image.begin() + 16));   /* the file as it is */
+    return out;
+}
+
+/* Turns the player's image into the equivalent one whose SHA-1 `accepts`. */
+template <typename Accepts>
+bool hd_named_base(std::vector<uint8_t>& image, const Accepts& accepts) {
+    std::vector<uint8_t> candidate = image;
+    for (const auto& header : hd_base_headers(image)) {
+        std::copy(header.begin(), header.end(), candidate.begin());
+        if (accepts(sha1_hex(candidate))) { image = std::move(candidate); return true; }
+    }
+    return false;
+}
+
+/* For a package's own IPS, which names no base file: the cartridge's clean header. */
+void hd_clean_base(std::vector<uint8_t>& image) {
+    NesCartInfo own, clean;
+    const auto headers = hd_base_headers(image);
+    if (headers.empty() || !nes_cart_image(image.data(), image.size(), &own)) return;
+    std::vector<uint8_t> candidate = image;
+    std::copy(headers.front().begin(), headers.front().end(), candidate.begin());
+    if (nes_cart_image(candidate.data(), candidate.size(), &clean) &&
+        nes_cart_identity_compatible_region(&own, nes_cart_identity(&clean), own.timing == 1))
+        image = std::move(candidate);
+}
+
 bool snapshot_hd_pack(Runtime& runtime, const Validation& plan,
                       const fs::path& rom, std::string* error) {
     for (const ResolvedPlugin& plugin : plan.plugins) {
@@ -1777,29 +1837,30 @@ bool snapshot_hd_pack(Runtime& runtime, const Validation& plan,
         if (imported.artwork_provider && rom.empty()) {
             set_error(error, "HD artwork requires the verified original ROM"); return false;
         }
-        if (patch_relative.empty() && !imported.artwork_provider && !imported.patches.empty()) {
-            if (rom.empty() || !read_file(rom, content, error)) {
-                set_error(error, "HD overlay requires the verified original iNES image"); return false;
-            }
-            const std::string hash = sha1_hex(content);
-            for (const auto& patch : imported.patches)
-                if (patch.rom_sha1 == hash && patch_relative.empty()) patch_relative = patch.file;
-            if (patch_relative.empty()) {
+        std::vector<uint8_t> image;
+        const bool named_patch = patch_relative.empty() && !imported.artwork_provider && !imported.patches.empty();
+        const bool needs_patch = named_patch || !patch_relative.empty();
+        const bool named_rom = !needs_patch && !imported.artwork_provider && !imported.supported_roms.empty();
+        if ((needs_patch || named_rom) &&
+            (rom.empty() || !read_file(rom, image, error) || image.size() < 16 || std::memcmp(image.data(), "NES\x1a", 4))) {
+            set_error(error, "HD overlay requires the verified original iNES image"); return false;
+        }
+        if (named_patch) {
+            if (!hd_named_base(image, [&](const std::string& hash) {
+                    for (const auto& patch : imported.patches)
+                        if (patch.rom_sha1 == hash) { patch_relative = patch.file; return true; }
+                    return false;
+                })) {
                 set_error(error, "The selected Mesen pack requires a different original ROM revision"); return false;
             }
-        }
-        if (!patch_relative.empty()) {
+        } else if (needs_patch) hd_clean_base(image);
+        if (needs_patch) {
             fs::path patch_path;
             Package asset_owner = *package;
             if (descriptor->source == "mesen") asset_owner.root = directory;
             if (!hd_asset_path(asset_owner, patch_relative, patch_path, error) ||
                 !read_file(patch_path, content, error)) return false;
             add(patch_relative); add(sha1_hex(content));
-            std::vector<uint8_t> image;
-            if (rom.empty() || !read_file(rom, image, error) || image.size() < 16 ||
-                std::memcmp(image.data(), "NES\x1a", 4)) {
-                set_error(error, "HD overlay requires the verified original iNES image"); return false;
-            }
             const size_t start = 16 + ((image[6] & 4) ? 512 : 0);
             if (start > image.size()) {
                 set_error(error, "The original image has a truncated trainer"); return false;
@@ -1823,12 +1884,11 @@ bool snapshot_hd_pack(Runtime& runtime, const Validation& plan,
             } else patched_image = std::move(image);
         } else if (descriptor->require_patch || !descriptor->patched_rom_crc32.empty()) {
             set_error(error, "The selected Mesen pack is missing its required IPS patch"); return false;
-        } else if (!imported.artwork_provider && !imported.supported_roms.empty()) {
-            std::vector<uint8_t> image;
-            if (rom.empty() || !read_file(rom, image, error) ||
-                std::find(imported.supported_roms.begin(), imported.supported_roms.end(), sha1_hex(image)) == imported.supported_roms.end()) {
-                set_error(error, "The selected Mesen pack does not support this original ROM revision"); return false;
-            }
+        } else if (named_rom && !hd_named_base(image, [&](const std::string& hash) {
+                       return std::find(imported.supported_roms.begin(), imported.supported_roms.end(), hash) !=
+                              imported.supported_roms.end();
+                   })) {
+            set_error(error, "The selected Mesen pack does not support this original ROM revision"); return false;
         }
         const std::string hash = sha1_hex(identity);
         runtime.committed_hd_directory = directory.string();
@@ -2109,6 +2169,7 @@ struct MesenFile {
     ZipMember member;               /* in a ZIP */
 };
 struct MesenTree {
+    std::string name;               /* inside the download; empty for the download itself */
     std::vector<MesenFile> files;
     std::unique_ptr<ZipFile> zip;
 };
@@ -2261,6 +2322,7 @@ bool discover_mesen(MesenDownload& download, std::shared_ptr<MesenTree> tree, un
         if (lower_extension(file.name) != ".zip") continue;
         if (depth >= 3) { set_error(error, "Mesen download has too many nested ZIP levels"); return false; }
         auto inner = std::make_shared<MesenTree>();
+        inner->name = file.name;
         inner->zip = std::make_unique<ZipFile>();
         if (!tree->zip) {
             if (!inner->zip->open(file.path, error)) return false;
@@ -2403,8 +2465,16 @@ bool import_mesen_pack(Runtime& runtime, const HdPack& descriptor, const fs::pat
                 if (!chosen && pack.rules_sha1 == rules) chosen = &pack;
     }
     if (!chosen) {
-        set_error(error, download.packs.empty() ? "No Mesen HD pack found in this download" :
-            "Download contains multiple HD packs; select the desired inner pack ZIP"); return false;
+        if (download.packs.empty()) { set_error(error, "No Mesen HD pack found in this download"); return false; }
+        /* The launcher shows this line: say which files there are to choose from. */
+        std::string names;
+        for (const MesenPack& pack : download.packs) {
+            std::string name = pack.folder.empty() ? pack.tree->name : pack.folder + "hires.txt";
+            if (names.size() + name.size() > 300) { names += ", ..."; break; }
+            names += (names.empty() ? "" : ", ") + name;
+        }
+        set_error(error, "This download holds several HD packs. Unzip it, then select one of them: " + names);
+        return false;
     }
     const fs::path ready = scratch / "ready";
     uint64_t bytes = 0;
