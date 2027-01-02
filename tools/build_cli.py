@@ -10,6 +10,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'external/shared-cores/recomp-platform-core'))
+from recomp_archive import write_zip
 from recomp_build import build_command, configure_command
 
 from cli import REQUIRED_HEADERS
@@ -112,8 +113,8 @@ def package_cli(root, build_root, core, output, python):
     if not (package / "nesrecomp.exe").is_file():
         raise SystemExit("PyInstaller did not produce nesrecomp.exe.")
 
-    archive_base = output / ARCHIVE_NAME.removesuffix(".zip")
-    archive = Path(shutil.make_archive(str(archive_base), "zip", package))
+    archive = output / ARCHIVE_NAME
+    write_zip(package, archive, exclusive=False)
     print(f"Created {archive} ({archive.stat().st_size} bytes)")
     return 0
 

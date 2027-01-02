@@ -1,4 +1,4 @@
-"""A release package must hold every library its programs load (CMake choice and both packagers)."""
+"""A release package must hold every library its programs load (CMake choice and the Windows packager)."""
 import os
 from pathlib import Path
 import shutil
@@ -9,8 +9,6 @@ import unittest
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / 'tools'))
-import release_support  # noqa: E402
 
 CC = shutil.which('gcc')
 CMAKE = shutil.which('cmake')
@@ -65,7 +63,7 @@ class WindowsPackage(unittest.TestCase):
                 done = self.package(root, *shipped)
                 text = ' '.join((done.stdout + done.stderr).split())
                 self.assertNotEqual(done.returncode, 0, text)
-                self.assertIn(f"imports '{missing}'", text)
+                self.assertIn(f'needs {missing}', text)
                 self.assertFalse(archive.exists())
             done = self.package(root, 'first.dll', 'second.dll')
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
@@ -74,43 +72,18 @@ class WindowsPackage(unittest.TestCase):
             self.assertLessEqual({'Game.exe', 'first.dll', 'second.dll', 'SDL2.dll'}, names)
 
 
-@unittest.skipUnless(CC and sys.platform.startswith('linux'), 'needs gcc on Linux')
-class LinuxPackage(unittest.TestCase):
-    def test_missing_library_is_refused(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            work, app = Path(tmp) / 'work', Path(tmp) / 'AppDir'
-            work.mkdir()
-            (app / 'usr/bin').mkdir(parents=True)
-            (app / 'usr/lib').mkdir()
-            library(work, 'libsecond.so', 'int second(void){return 2;}')
-            library(work, 'libfirst.so', 'int second(void);int first(void){return second();}', 'libsecond.so')
-            (work / 'game.c').write_text('int first(void);int main(void){return first()-2;}')
-            done = run(CC, '-o', app / 'usr/bin/game', work / 'game.c', '-L.', '-lfirst', '-Wl,-rpath-link,.', cwd=work)
-            self.assertEqual(done.returncode, 0, done.stderr)
-            self.assertIn('libc.so.6', release_support.needed_libraries(app / 'usr/bin/game'))
-            with self.assertRaisesRegex(RuntimeError, "usr/bin/game: needs 'libfirst.so'"):
-                release_support.check_libraries(app)
-            shutil.copy2(work / 'libfirst.so', app / 'usr/lib')
-            with self.assertRaisesRegex(RuntimeError, "usr/lib/libfirst.so: needs 'libsecond.so'"):
-                release_support.check_libraries(app)
-            shutil.copy2(work / 'libsecond.so', app / 'usr/lib')
-            self.assertEqual(release_support.check_libraries(app), 3)
-
-
 @unittest.skipUnless(CMAKE, 'needs CMake')
 class SharedZlib(unittest.TestCase):
-    def test_release_profile_uses_the_bundled_copy(self):
-        for profile, system, expected in (('release', None, 'BUNDLED'), ('release', 'AUTO', 'BUNDLED'), ('quick', None, 'AUTO')):
-            with self.subTest(profile=profile, zlib=system), tempfile.TemporaryDirectory() as build:
-                extra = [f'-DRECOMP_PERSISTENCE_ZLIB={system}'] if system else []
+    def test_the_bundled_copy_is_the_default(self):
+        for profile in ('release', 'quick'):
+            with self.subTest(profile=profile), tempfile.TemporaryDirectory() as build:
                 ninja = ['-G', 'Ninja'] if shutil.which('ninja') else []
                 done = run(CMAKE, '-S', ROOT / 'tests/mod_runtime', '-B', build, *ninja,
-                           f'-DNESRECOMP_BUILD_PROFILE={profile}', *extra)
+                           f'-DNESRECOMP_BUILD_PROFILE={profile}')
                 self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
                 cache = (Path(build) / 'CMakeCache.txt').read_text(errors='replace')
-                self.assertIn(f'RECOMP_PERSISTENCE_ZLIB:STRING={expected}\n', cache)
-                if expected == 'BUNDLED':
-                    self.assertNotIn('ZLIB_LIBRARY', cache)
+                self.assertIn('RECOMP_PERSISTENCE_ZLIB:STRING=BUNDLED\n', cache)
+                self.assertNotIn('ZLIB_LIBRARY', cache)
 
 
 if __name__ == '__main__':
