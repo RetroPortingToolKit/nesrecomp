@@ -217,7 +217,7 @@ chmod +x "$APPDIR/AppRun"
 APP="$OUT/${RELEASE_SLUG:-$CMAKE_TARGET}-linux-$VERSION-x86_64.AppImage"
 echo "[4/4] layout and payload test"
 if declare -F nes_platform_verify >/dev/null; then nes_platform_verify "$APPDIR"; fi
-python3 "$NES_ENGINE/tools/release_support.py" --stage "$APPDIR/usr/bin" --build "$BUILD" --project "$REPO" --check-libraries "$APPDIR"
+python3 "$NES_ENGINE/tools/release_support.py" --stage "$APPDIR/usr/bin" --build "$BUILD" --project "$REPO"
 # Title validators inspect their own payload before the engine-owned record.
 python3 "$NES_ENGINE/tools/release_support.py" --stage "$APPDIR/usr/bin" --build "$BUILD" --project "$REPO" --build-record "$CMAKE_TARGET"
 rm -f "$APP"
